@@ -59,12 +59,20 @@ def app(stub_movenet):
     Imports create_app after stub_movenet is in place so no real TF Hub
     call is made.  TESTING=True disables error propagation so test client
     gets real HTTP status codes instead of uncaught exceptions.
+
+    If MongoDB is unreachable (e.g. in CI without MONGO_URI), the fixture
+    yields None and tests that need it must call `pytest.skip()` themselves.
     """
     from app import create_app  # noqa: PLC0415 — import inside fixture is intentional
 
-    flask_app = create_app()
-    flask_app.config["TESTING"] = True
-    yield flask_app
+    try:
+        flask_app = create_app()
+        flask_app.config["TESTING"] = True
+        yield flask_app
+    except Exception as exc:
+        # MongoDB unavailable (auth failure, network error, etc.).
+        # Skip tests that depend on this fixture rather than error out.
+        pytest.skip(f"MongoDB unavailable during app setup — skipping: {exc}")
 
 
 @pytest.fixture

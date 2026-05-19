@@ -10,6 +10,8 @@ import time
 
 from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
 
+from ..schemas.camera import ExerciseSelectRequest
+
 
 camera_bp = Blueprint('camera', __name__)
 
@@ -53,14 +55,11 @@ def stop_camera():
 
 @camera_bp.post('/api/send_string')
 def send_string():
-    data = request.get_json(silent=True) or {}
-    message = data.get('message')
-    if message not in current_app.exercise_map:
-        return jsonify({'error': 'Invalid exercise'}), 400
+    body = ExerciseSelectRequest.model_validate(request.get_json(force=True) or {})
     current_app.camera_service.start_session(
-        _session_id(), message, current_app.perceiver, current_app.exercise_map,
+        _session_id(), body.message, current_app.perceiver, current_app.exercise_map,
     )
-    return jsonify({'message': f"Received: {message}"}), 200
+    return jsonify({'message': f"Received: {body.message}"}), 200
 
 
 @camera_bp.get('/api/exercise_data_stream')

@@ -1,32 +1,33 @@
 import os
 
-from dotenv import load_dotenv
-from flask import Flask
-from flask_cors import CORS
-from flask_login import LoginManager
-from flask_bcrypt import Bcrypt
-from pymongo.mongo_client import MongoClient
 import certifi
 import tensorflow_hub as hub
+from dotenv import load_dotenv
+from flask import Flask, jsonify
+from flask_cors import CORS
+from pymongo.mongo_client import MongoClient
+from pydantic import ValidationError
 
-from .routes import main
-from .auth_routes import auth
-from .user_model import User
+from .blueprints.auth import auth_bp
+from .blueprints.camera import camera_bp
+from .blueprints.main import main_bp
+from .blueprints.workout import workout_bp
+from .extensions import bcrypt, login_manager
+from .models.user import User
+from .repositories.user_repository import UserRepository
+from .repositories.workout_repository import WorkoutRepository
+from .services.auth_service import AuthService
+from .services.camera_service import CameraService
+from .services.workout_service import WorkoutService
 
 
 def create_app():
-    # Load .env from backend/.env explicitly so the import path is unambiguous
-    # regardless of the directory python was launched from. (Was disabled in the
-    # hackathon codebase — see CONCERNS.md "load_dotenv() Disabled".)
     load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
 
     app = Flask(__name__)
     app.config.from_object('config.Config')
 
     # --- MoveNet load-once (REF-03) ---------------------------------------
-    # The model is loaded exactly once at app boot, shared across all worker
-    # threads via constructor injection. Phase 3 overrides MOVENET_MODEL_PATH
-    # to point at a baked local path inside the Docker image.
     model_path = app.config.get(
         'MOVENET_MODEL_PATH',
         'https://tfhub.dev/google/movenet/singlepose/lightning/4',
@@ -37,7 +38,6 @@ def create_app():
     from pose_estimation.exercises.pushups import Pushups
     from pose_estimation.exercises.legraise import LegRaise
     from pose_estimation.exercises.shoulderpress import ShoulderPress
-    from .services.camera_service import CameraService
 
     app.perceiver = Perciever(movenet_module)
     app.exercise_map = {
@@ -59,27 +59,36 @@ def create_app():
 
     app.mongo_client = client
 
-    db = client['FormFitness']
-    users_collection = db['users']
-    users_collection.create_index('email', unique=True)
+    user_col = client['FormFitness']['users']
+    user_col.create_index('email', unique=True)
 
-    bcrypt = Bcrypt(app)
-    app.bcrypt = bcrypt
+    # --- Service layer wiring (REF-04 / REF-05) ---------------------------
+    user_repo = UserRepository(user_col)
+    workout_repo = WorkoutRepository(user_col)
+    app.auth_service = AuthService(user_repo, bcrypt)
+    app.workout_service = WorkoutService(workout_repo)
 
-    login_manager = LoginManager(app)
+    # --- Extensions -------------------------------------------------------
+    bcrypt.init_app(app)
+    login_manager.init_app(app)
     login_manager.login_view = 'auth.login'
+    app.bcrypt = bcrypt
 
     @login_manager.user_loader
     def load_user(user_id):
-        users_collection = app.mongo_client['FormFitness']['users']
-        return User.get_by_id(user_id, users_collection)
+        return User.get_by_id(user_id, user_col)
 
     CORS(app, supports_credentials=True)
 
+    # --- Pydantic ValidationError -> 422 (REF-06) -------------------------
+    @app.errorhandler(ValidationError)
+    def _handle_pydantic(exc):
+        return jsonify({'errors': exc.errors(include_url=False)}), 422
+
     # --- Blueprints -------------------------------------------------------
-    from .blueprints.camera import camera_bp
+    app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp, url_prefix='/api/auth')
+    app.register_blueprint(workout_bp)
     app.register_blueprint(camera_bp)
-    app.register_blueprint(main)
-    app.register_blueprint(auth, url_prefix='/api/auth')
 
     return app

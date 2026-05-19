@@ -78,7 +78,12 @@ def create_app():
     def load_user(user_id):
         return User.get_by_id(user_id, user_col)
 
-    CORS(app, supports_credentials=True)
+    # SEC-01 — origin allowlist from CORS_ORIGINS env (comma-separated).
+    # Default to the Vite dev server origin. Phase 3 may disable this entirely
+    # behind a same-origin nginx reverse proxy.
+    _cors_raw = os.getenv('CORS_ORIGINS', 'http://localhost:5173')
+    _cors_origins = [o.strip() for o in _cors_raw.split(',') if o.strip()]
+    CORS(app, origins=_cors_origins, supports_credentials=True)
 
     # --- Pydantic ValidationError -> 422 (REF-06) -------------------------
     @app.errorhandler(ValidationError)

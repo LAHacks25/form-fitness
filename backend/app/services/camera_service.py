@@ -11,6 +11,8 @@ import time
 
 import cv2
 
+from pose_estimation.utils.drawer import draw as draw_pose
+
 
 FRAME_GET_TIMEOUT = 0.1
 STOP_JOIN_TIMEOUT = 3.0
@@ -83,7 +85,19 @@ class CameraWorker:
                 frame = cv2.flip(frame, 1)
                 result = exercise.process(frame)
 
-                ok, jpeg = cv2.imencode('.jpg', frame)
+                # Pose overlay — after exercise.process() so perceiver.keypoints
+                # is populated. collect() returns one row per keypoint as
+                # [y_pixel, x_pixel, confidence]. Drawer skips low-confidence
+                # points; on a missed-detection frame this is a near no-op.
+                disp = frame
+                if self._perceiver.keypoints is not None:
+                    try:
+                        kps = self._perceiver.collect(range(17), frameShape=frame.shape)
+                        disp = draw_pose(frame, kps)
+                    except Exception:
+                        disp = frame  # never let an overlay glitch break the stream
+
+                ok, jpeg = cv2.imencode('.jpg', disp)
                 if ok:
                     self._put_drop_oldest(self.frame_queue, jpeg.tobytes())
                 self._put_drop_oldest(self.data_queue, result)

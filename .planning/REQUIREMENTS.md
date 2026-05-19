@@ -113,19 +113,61 @@ Explicitly excluded. Documented to prevent scope creep.
 
 ## Traceability
 
-Will be populated by the roadmapper agent.
-
 | Requirement | Phase | Status |
 |---|---|---|
-| (filled by roadmapper) | | |
+| REF-01 | Phase 1 | Pending |
+| REF-02 | Phase 1 | Pending |
+| REF-03 | Phase 1 | Pending |
+| REF-04 | Phase 1 | Pending |
+| REF-05 | Phase 1 | Pending |
+| REF-06 | Phase 1 | Pending |
+| REF-07 | Phase 1 | Pending |
+| REF-08 | Phase 1 | Pending |
+| REF-09 | Phase 1 | Pending |
+| REF-10 | Phase 1 | Pending |
+| REF-11 | Phase 1 | Pending |
+| REF-12 | Phase 1 | Pending |
+| REF-13 | Phase 1 | Pending |
+| SEC-01 | Phase 2 | Pending |
+| SEC-02 | Phase 2 | Pending |
+| SEC-03 | Phase 2 | Pending |
+| SEC-04 | Phase 2 | Pending |
+| SEC-05 | Phase 2 | Pending |
+| SEC-06 | Phase 2 | Pending |
+| SEC-07 | Phase 2 | Pending |
+| SEC-08 | Phase 2 | Pending |
+| DOCK-01 | Phase 3 | Pending |
+| DOCK-02 | Phase 3 | Pending |
+| DOCK-03 | Phase 3 | Pending |
+| DOCK-04 | Phase 3 | Pending |
+| DOCK-05 | Phase 3 | Pending |
+| DOCK-06 | Phase 3 | Pending |
+| DOCK-07 | Phase 3 | Pending |
+| DOCK-08 | Phase 3 | Pending |
+| DOCK-09 | Phase 3 | Pending |
+| UI-01 | Phase 4 | Pending |
+| UI-02 | Phase 4 | Pending |
+| UI-03 | Phase 4 | Pending |
+| UI-04 | Phase 4 | Pending |
+| UI-05 | Phase 4 | Pending |
+| UI-06 | Phase 4 | Pending |
+| UI-07 | Phase 4 | Pending |
+| UI-08 | Phase 4 | Pending |
+| UI-09 | Phase 4 | Pending |
+| UI-10 | Phase 4 | Pending |
+| UI-11 | Phase 4 | Pending |
+| UI-12 | Phase 4 | Pending |
+| UI-13 | Phase 4 | Pending |
+| UI-14 | Phase 4 | Pending |
+| UI-15 | Phase 4 | Pending |
+| UI-16 | Phase 4 | Pending |
 
 **Coverage:**
-- v1 requirements: 49 total (13 REF + 8 SEC + 9 DOCK + 16 UI + 3 misc bug fixes folded into REF)
-  - Wait — recount: REF 13, SEC 8, DOCK 9, UI 16 = **46 total**
-- Mapped to phases: TBD (filled by roadmapper)
-- Unmapped: TBD
+- v1 requirements: **46 total** (13 REF + 8 SEC + 9 DOCK + 16 UI)
+- Mapped to phases: **46/46**
+- Unmapped: **0**
 
 ---
 
 *Requirements defined: 2026-05-19*
-*Last updated: 2026-05-19 after initialization*
+*Last updated: 2026-05-19 — traceability populated by roadmapper*

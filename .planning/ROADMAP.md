@@ -1,0 +1,112 @@
+# Roadmap: Form Fitness Modernization
+
+**Project:** Form Fitness
+**Core Value:** A user opens the dashboard, picks an exercise, and gets live, accurate rep counting and form grading from their webcam — no install, no setup.
+**Milestone:** Modernization — UI Revamp + Security Hardening + Containerization
+**Created:** 2026-05-19
+
+---
+
+## Phases
+
+- [ ] **Phase 1: Backend Refactor** - Replace global camera state with a service registry, introduce clean service layers, fix all known bugs
+- [ ] **Phase 2: Security Hardening** - Restrict CORS, harden cookies and session config, add input validation, remove dead Auth0 code, gate endpoints
+- [ ] **Phase 3: Containerization** - Multi-stage Dockerfiles, nginx streaming proxy, docker-compose single-command bring-up, baked MoveNet weights
+- [ ] **Phase 4: UI Revamp** - Tailwind v4 + shadcn/ui foundation, Apple Fitness–style dark theme, redesigned dashboard and all pages
+
+---
+
+## Phase Details
+
+### Phase 1: Backend Refactor
+**Goal**: The backend runs on a clean service architecture with no module-level mutable globals, a single model load at startup, and all known bugs resolved
+**Depends on**: Nothing (first phase)
+**Requirements**: REF-01, REF-02, REF-03, REF-04, REF-05, REF-06, REF-07, REF-08, REF-09, REF-10, REF-11, REF-12, REF-13
+**Success Criteria** (what must be TRUE):
+  1. Starting gunicorn with `--workers 2` produces a live MJPEG feed (not a black screen) — camera state is no longer per-worker global
+  2. Each Flask route handler is under 15 lines and imports nothing from `flask` inside service modules
+  3. Submitting a malformed API request (empty body to `/api/auth/register`) returns HTTP 422 with a structured error — not a 500 traceback
+  4. All four known bugs are gone: workout search filter works, `/api/auth/profile` never raises `AttributeError`, `LogoutButton` awaits logout before navigating, duplicate `/dashboard` route is removed
+  5. MoveNet inference runs once per frame (not twice) during a pushup session; TypeScript compiles with `"strict": true` and no `any` types
+**Plans**: TBD
+
+### Phase 2: Security Hardening
+**Goal**: The app enforces origin restrictions, secure session cookies, a required `SECRET_KEY`, environment-driven debug mode, and authenticated-only access to camera and SSE endpoints
+**Depends on**: Phase 1
+**Requirements**: SEC-01, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08
+**Success Criteria** (what must be TRUE):
+  1. A `curl` request with `Origin: http://evil.com` to any `/api/` endpoint receives no `Access-Control-Allow-Origin` header in the response
+  2. Browser DevTools → Application → Cookies shows the session cookie with `HttpOnly` checked, `SameSite=Lax`, and `Secure` present in production
+  3. Starting the Flask app with `SECRET_KEY` unset raises an error at boot — the app never silently runs with a `None` key
+  4. An unauthenticated `GET /api/video_feed` or `GET /api/exercise_data_stream` request receives HTTP 401 (not a live stream)
+  5. The `@auth0/auth0-react` package is absent from `package.json`; the frontend SPA redirects unauthenticated users from `/dashboard`, `/profile`, and `/workouttracker` to `/login`
+**Plans**: TBD
+
+### Phase 3: Containerization
+**Goal**: A single `docker compose up` (after filling `.env`) brings up the full stack — backend, frontend, and MongoDB — with healthchecks, persistent data, and streaming endpoints that stay alive through nginx
+**Depends on**: Phase 1
+**Requirements**: DOCK-01, DOCK-02, DOCK-03, DOCK-04, DOCK-05, DOCK-06, DOCK-07, DOCK-08, DOCK-09
+**Success Criteria** (what must be TRUE):
+  1. `docker compose up` from a fresh clone reaches healthy status for all three services within 60 seconds and the app is accessible at `http://localhost` with no errors in compose logs
+  2. Container startup logs show no "Downloading" or "tfhub.dev" fetch — MoveNet weights are baked into the backend image
+  3. `docker images form-fitness-backend` shows a final image under 1.5 GB
+  4. `docker compose down && docker compose up` preserves all previously logged workouts (named `mongo_data` volume survives)
+  5. `curl localhost/api/ping` responds in under 1 second while a browser tab has `/api/video_feed` open — gunicorn's gthread worker is not blocked by the stream
+**Plans**: TBD
+
+### Phase 4: UI Revamp
+**Goal**: Every page renders with the Apple Fitness–style dark theme using Tailwind v4 and shadcn/ui components; per-page CSS files are eliminated; the dashboard hero delivers the core webcam workout experience with live rep counter, grade badge, and exercise selector
+**Depends on**: Nothing (independent — can run after Phase 1 or in parallel with Phase 3)
+**Requirements**: UI-01, UI-02, UI-03, UI-04, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10, UI-11, UI-12, UI-13, UI-14, UI-15, UI-16
+**Success Criteria** (what must be TRUE):
+  1. Hard-refreshing any page shows a dark UI immediately with no white flash; `localStorage.removeItem('vite-ui-theme')` followed by refresh still renders dark
+  2. `grep -r "\.css" frontend/src/pages/` returns zero results — all 7 per-page CSS files are deleted in the same commit as Tailwind initialization
+  3. The dashboard hero shows live video in a rounded card alongside a `text-7xl` rep counter that spring-pulses on each new rep and a color-coded grade badge with sparkline beneath it
+  4. The exercise selector uses shadcn `Tabs` (3-pill segmented control); the workout logger uses shadcn `Table` with working search filter, `Dialog` for add/edit, and `AlertDialog` for delete
+  5. Chrome accessibility audit on the dashboard page reports zero contrast errors; glassmorphism appears only on the video overlay badge, not on content cards
+**Plans**: TBD
+**UI hint**: yes
+
+---
+
+## Progress Table
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Backend Refactor | 0/? | Not started | - |
+| 2. Security Hardening | 0/? | Not started | - |
+| 3. Containerization | 0/? | Not started | - |
+| 4. UI Revamp | 0/? | Not started | - |
+
+---
+
+## Coverage
+
+**v1 requirements mapped:** 46/46
+
+| Category | Count | Phase |
+|----------|-------|-------|
+| REF (Backend Refactor) | 13 | Phase 1 |
+| SEC (Security Hardening) | 8 | Phase 2 |
+| DOCK (Containerization) | 9 | Phase 3 |
+| UI (UI Revamp) | 16 | Phase 4 |
+
+---
+
+## Dependency Graph
+
+```
+Phase 1: Backend Refactor
+    ↓
+Phase 2: Security Hardening  ──→  Phase 3: Containerization
+                                         (Phase 1 also feeds Phase 3 directly)
+
+Phase 4: UI Revamp  (independent — runs last or in parallel with Phase 3)
+```
+
+**Critical ordering note:** Phase 1 (camera global-state fix) MUST complete before Phase 3 (Docker/gunicorn). Without it, multi-worker gunicorn silently produces a black MJPEG feed that is very difficult to debug inside a container.
+
+---
+
+*Roadmap created: 2026-05-19*
+*Last updated: 2026-05-19 after initialization*

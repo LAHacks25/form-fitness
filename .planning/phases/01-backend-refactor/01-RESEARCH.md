@@ -766,9 +766,11 @@ load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **`camera.py` deletion timing**
+All four questions below are handled procedurally inside plan actions (camera.py importer audit happens at execution time via grep), explicitly deferred to a later phase with a documented seam (login_view → Phase 2 SEC-07), or non-blocking (Evaluator.py disposal, AuthForm.tsx React import). No plan execution is blocked.
+
+1. **`camera.py` deletion timing** — RESOLVED procedurally: Plan B Task 2 runs `grep -rn "from camera import\|^import camera" backend/` before deleting `camera.py` and halts if any importer other than `routes.py` remains.
    - What we know: `camera.py` contains the old `Camera` class that must be replaced by `CameraWorker`.
    - What's unclear: Does `run.py` or any other file import from `camera.py` besides `routes.py`?
    - Recommendation: `grep -rn "from camera import\|import camera" backend/` to find all callers before deleting. Expected: only `routes.py` — but verify.

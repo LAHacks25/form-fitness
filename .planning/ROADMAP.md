@@ -9,7 +9,7 @@
 
 ## Phases
 
-- [ ] **Phase 1: Backend Refactor** - Replace global camera state with a service registry, introduce clean service layers, fix all known bugs
+- [x] **Phase 1: Backend Refactor** - Replace global camera state with a service registry, introduce clean service layers, fix all known bugs ✓ 2026-05-19
 - [ ] **Phase 2: Security Hardening** - Restrict CORS, harden cookies and session config, add input validation, remove dead Auth0 code, gate endpoints
 - [ ] **Phase 3: Containerization** - Multi-stage Dockerfiles, nginx streaming proxy, docker-compose single-command bring-up, baked MoveNet weights
 - [ ] **Phase 4: UI Revamp** - Tailwind v4 + shadcn/ui foundation, Apple Fitness–style dark theme, redesigned dashboard and all pages
@@ -73,7 +73,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Backend Refactor | 0/? | Not started | - |
+| 1. Backend Refactor | 3/3 | Complete | 2026-05-19 |
 | 2. Security Hardening | 0/? | Not started | - |
 | 3. Containerization | 0/? | Not started | - |
 | 4. UI Revamp | 0/? | Not started | - |

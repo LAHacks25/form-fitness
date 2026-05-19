@@ -1,0 +1,142 @@
+"""
+CameraService + CameraWorker — replaces the module-level `global cam` / `global exercise`
+state from the hackathon era. Each session owns its own daemon thread that drives
+OpenCV; HTTP route generators only read from bounded queues.
+
+No Flask imports allowed in this module (REF-04 service-layer constraint).
+"""
+import queue
+import threading
+import time
+
+import cv2
+
+
+FRAME_GET_TIMEOUT = 0.1
+STOP_JOIN_TIMEOUT = 3.0
+
+
+class CameraWorker:
+    """One CameraWorker == one webcam capture loop driven by a single exercise."""
+
+    def __init__(self, session_id, exercise_name, perceiver, exercise_cls, src=0):
+        self.session_id = session_id
+        self.exercise_name = exercise_name
+        self._perceiver = perceiver
+        self._exercise_cls = exercise_cls
+        self._src = src
+        self.frame_queue = queue.Queue(maxsize=2)
+        self.data_queue = queue.Queue(maxsize=10)
+        self._stop_event = threading.Event()
+        self._thread = None
+
+    def start(self):
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._thread = threading.Thread(
+            target=self._run,
+            name=f"CameraWorker-{self.session_id}",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def _put_drop_oldest(self, q, item):
+        # Bounded-queue producer with drop-oldest-on-full semantics so a slow
+        # consumer (browser) does not stall the camera loop.
+        try:
+            q.put_nowait(item)
+        except queue.Full:
+            try:
+                q.get_nowait()
+            except queue.Empty:
+                pass
+            try:
+                q.put_nowait(item)
+            except queue.Full:
+                pass
+
+    def _run(self):
+        cap = cv2.VideoCapture(self._src)
+        exercise = self._exercise_cls(self._perceiver)
+        try:
+            while not self._stop_event.is_set():
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                frame = cv2.flip(frame, 1)
+                result = exercise.process(frame)
+
+                ok, jpeg = cv2.imencode('.jpg', frame)
+                if ok:
+                    self._put_drop_oldest(self.frame_queue, jpeg.tobytes())
+                self._put_drop_oldest(self.data_queue, result)
+        finally:
+            cap.release()
+
+    def stop(self):
+        self._stop_event.set()
+        if self._thread is not None:
+            self._thread.join(timeout=STOP_JOIN_TIMEOUT)
+
+
+class CameraService:
+    """Per-session CameraWorker registry. One process owns one CameraService."""
+
+    def __init__(self):
+        self._workers = {}
+        self._lock = threading.Lock()
+
+    def start_session(self, session_id, exercise_name, perceiver, exercise_map):
+        if exercise_name not in exercise_map:
+            raise ValueError(f"Unknown exercise: {exercise_name}")
+        exercise_cls = exercise_map[exercise_name]
+
+        # Pop an existing worker for this session inside the lock, but call
+        # .stop() OUTSIDE the lock — joining a daemon thread while holding the
+        # registry lock would deadlock if the worker tries to talk back.
+        # (Pitfall 1 from PITFALLS.md.)
+        existing = None
+        with self._lock:
+            existing = self._workers.pop(session_id, None)
+        if existing is not None:
+            existing.stop()
+
+        worker = CameraWorker(session_id, exercise_name, perceiver, exercise_cls)
+        worker.start()
+        with self._lock:
+            self._workers[session_id] = worker
+        return worker
+
+    def stop_session(self, session_id):
+        existing = None
+        with self._lock:
+            existing = self._workers.pop(session_id, None)
+        if existing is not None:
+            existing.stop()
+            return True
+        return False
+
+    def _get_worker(self, session_id):
+        with self._lock:
+            return self._workers.get(session_id)
+
+    def get_frame(self, session_id):
+        worker = self._get_worker(session_id)
+        if worker is None:
+            return None
+        try:
+            return worker.frame_queue.get(timeout=FRAME_GET_TIMEOUT)
+        except queue.Empty:
+            return None
+
+    def get_latest_data(self, session_id):
+        worker = self._get_worker(session_id)
+        if worker is None:
+            return None
+        latest = None
+        while True:
+            try:
+                latest = worker.data_queue.get_nowait()
+            except queue.Empty:
+                break
+        return latest

@@ -40,7 +40,11 @@
   3. Starting the Flask app with `SECRET_KEY` unset raises an error at boot — the app never silently runs with a `None` key
   4. An unauthenticated `GET /api/video_feed` or `GET /api/exercise_data_stream` request receives HTTP 401 (not a live stream)
   5. The `@auth0/auth0-react` package is absent from `package.json`; the frontend SPA redirects unauthenticated users from `/dashboard`, `/profile`, and `/workouttracker` to `/login`
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+- [ ] 02-01-PLAN.md — Backend boot-time hardening: CORS allowlist (SEC-01) + session cookie flags (SEC-02) + SECRET_KEY assertion (SEC-03) + DEBUG env toggle (SEC-04)
+- [ ] 02-02-PLAN.md — Auth gating + password complexity: `@login_required` on camera/SSE + `unauthorized_handler` JSON 401 + `_session_id()` swap (SEC-07) + RegisterRequest digit/uppercase validators (SEC-05)
+- [ ] 02-03-PLAN.md — Frontend cleanup + route guard: Auth0 SDK removal (SEC-06) + `RequireAuth` wrapper around `/dashboard`, `/profile`, `/workouttracker` (SEC-08)
 
 ### Phase 3: Containerization
 **Goal**: A single `docker compose up` (after filling `.env`) brings up the full stack — backend, frontend, and MongoDB — with healthchecks, persistent data, and streaming endpoints that stay alive through nginx
@@ -74,7 +78,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Backend Refactor | 3/3 | Complete | 2026-05-19 |
-| 2. Security Hardening | 0/? | Not started | - |
+| 2. Security Hardening | 0/3 | Not started | - |
 | 3. Containerization | 0/? | Not started | - |
 | 4. UI Revamp | 0/? | Not started | - |
 
@@ -109,4 +113,4 @@ Phase 4: UI Revamp  (independent — runs last or in parallel with Phase 3)
 ---
 
 *Roadmap created: 2026-05-19*
-*Last updated: 2026-05-19 after initialization*
+*Last updated: 2026-05-19 after Phase 2 planning*

@@ -9,7 +9,7 @@ const Logout = () => {
       const response = await fetch("/api/auth/logout", {
         credentials: "include",
       });
-      const data = response.json();
+      const data = await response.json();
 
       navigate("/");
     } catch (error) {

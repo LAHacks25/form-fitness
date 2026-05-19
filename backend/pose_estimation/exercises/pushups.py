@@ -79,9 +79,6 @@ class Pushups(Exercise):
         return angle(*self.points)
 
     def update_reps(self, frame):
-        self.perceiver.detect(frame)
-        if not self.verify():
-            return
         h, w, _ = frame.shape
 
         kpts_indices = self.keypoints['count' + self.side]

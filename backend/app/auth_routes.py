@@ -92,7 +92,7 @@ def profile():
     return jsonify({
         'id': current_user.id,
         'email': current_user.email,
-        'username': current_user.username,
+        'username': getattr(current_user, 'username', None),
     })
 
 @auth.route('/update_profile', methods=['PUT'])

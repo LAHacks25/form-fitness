@@ -18,19 +18,6 @@ interface Workout {
 
 const EXERCISES = ["Push Up", "Leg Raise", "Shoulder Press"];
 
-const initialWorkouts: Workout[] = [
-  {
-    id: "1",
-    title: "Example Workout:",
-    exercises: [
-      { exercise: "Shoulder Press", sets: 4, reps: 12 },
-      { exercise: "Push Up", sets: 4, reps: 12 },
-    ],
-    date: "2025-06-10",
-  },
-  // …etc…
-];
-
 export default function WorkoutLogger() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [filter, setFilter] = useState("Last 30 days");
@@ -163,7 +150,7 @@ export default function WorkoutLogger() {
         </button>
 
         <ul className="list">
-          {workouts.map((w) => (
+          {filtered.map((w) => (
             <li key={w.id} className="listItem">
               <div className="workoutInfo">
                 <div className="workoutTitle">{w.title}</div>

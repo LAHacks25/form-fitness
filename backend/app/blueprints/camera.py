@@ -56,9 +56,12 @@ def stop_camera():
 @camera_bp.post('/api/send_string')
 def send_string():
     body = ExerciseSelectRequest.model_validate(request.get_json(force=True) or {})
-    current_app.camera_service.start_session(
-        _session_id(), body.message, current_app.perceiver, current_app.exercise_map,
-    )
+    try:
+        current_app.camera_service.start_session(
+            _session_id(), body.message, current_app.perceiver, current_app.exercise_map,
+        )
+    except RuntimeError as exc:
+        return jsonify({'error': str(exc)}), 503
     return jsonify({'message': f"Received: {body.message}"}), 200
 
 

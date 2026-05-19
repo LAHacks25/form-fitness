@@ -29,10 +29,28 @@ class CameraWorker:
         self.data_queue = queue.Queue(maxsize=10)
         self._stop_event = threading.Event()
         self._thread = None
+        self._cap = None
 
     def start(self):
         if self._thread is not None and self._thread.is_alive():
             return
+        # Open the camera in the CALLER's thread (typically the Flask request
+        # thread). macOS OpenCV builds linked against GStreamer (the conda
+        # py-opencv 4.10) cannot reliably open VideoCapture from a freshly
+        # spawned daemon thread — the device is acquired but the pipeline
+        # never starts, producing the
+        #     [WARN cap_gstreamer.cpp] GStreamer: pipeline have not been created
+        # warning and a black/empty MJPEG feed. The original hackathon code
+        # opened the device in the request thread, so we mirror that.
+        self._cap = cv2.VideoCapture(self._src)
+        if not self._cap.isOpened():
+            self._cap.release()
+            self._cap = None
+            raise RuntimeError(
+                f"Could not open camera at src={self._src!r} — "
+                f"check that the webcam is not in use and that the OS has "
+                f"granted camera permission to this Python process."
+            )
         self._thread = threading.Thread(
             target=self._run,
             name=f"CameraWorker-{self.session_id}",
@@ -56,11 +74,10 @@ class CameraWorker:
                 pass
 
     def _run(self):
-        cap = cv2.VideoCapture(self._src)
         exercise = self._exercise_cls(self._perceiver)
         try:
             while not self._stop_event.is_set():
-                ret, frame = cap.read()
+                ret, frame = self._cap.read()
                 if not ret:
                     break
                 frame = cv2.flip(frame, 1)
@@ -71,7 +88,9 @@ class CameraWorker:
                     self._put_drop_oldest(self.frame_queue, jpeg.tobytes())
                 self._put_drop_oldest(self.data_queue, result)
         finally:
-            cap.release()
+            if self._cap is not None:
+                self._cap.release()
+                self._cap = None
 
     def stop(self):
         self._stop_event.set()

@@ -22,7 +22,7 @@ const Data: React.FC<DataProps> = ({ exercise }) => {
   const [totalWidth, setTotal] = useState(0);
 
   useEffect(() => {
-    const eventSource = new EventSource("/api/pushup_data_stream");
+    const eventSource = new EventSource("/api/exercise_data_stream");
 
     eventSource.onmessage = (event) => {
       try {

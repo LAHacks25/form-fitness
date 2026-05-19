@@ -189,3 +189,5 @@ dependencies:
       - flask-bcrypt
       - pymongo
       - python-dotenv
+      - pytest==7.4.*
+      - pytest-flask==1.3.*

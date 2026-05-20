@@ -18,7 +18,7 @@ created: 2026-05-20
 | Property | Value |
 |----------|-------|
 | **Framework** | vitest 2.1.9 + @testing-library/react + jsdom (already installed) |
-| **Config file** | `frontend/vite.config.ts` (add `test` block) + `frontend/src/test/setup.ts` (exists) |
+| **Config file** | `frontend/vitest.config.ts` (exists — jsdom + globals) + `frontend/src/test/setup.ts` (exists — imports jest-dom) |
 | **Quick run command** | `cd frontend && npx vitest run --changed` |
 | **Full suite command** | `cd frontend && npx vitest run` |
 | **Estimated runtime** | ~30 seconds |
@@ -48,10 +48,9 @@ created: 2026-05-20
 
 ## Wave 0 Requirements
 
-- [ ] Add `test` block to `frontend/vite.config.ts` (jsdom environment, setupFiles → `src/test/setup.ts`)
-- [ ] Verify `frontend/src/test/setup.ts` imports `@testing-library/jest-dom`
+- [ ] Add `EventSource` / `matchMedia` / `ResizeObserver` polyfills to existing `frontend/src/test/setup.ts` (needed for SSE rep-stream and shadcn component tests in jsdom)
 
-*Test framework already installed (vitest 2.1.9) — no framework install needed.*
+*Test framework already installed AND configured (vitest 2.1.9 + `frontend/vitest.config.ts` + `src/test/setup.ts`) — no framework install or config block needed.*
 
 ---
 

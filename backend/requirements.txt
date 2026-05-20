@@ -1,0 +1,28 @@
+# backend/requirements.txt — exact pins for reproducible Docker builds
+# Generated from environment.yml (conda) — pip-only, linux/amd64 compatible
+# NOTE: there is no CPU-only TensorFlow distribution on PyPI; the standard
+#       tensorflow wheel below installs CPU-only on linux/amd64 (no CUDA detected).
+
+# ML / Computer Vision
+tensorflow==2.19.0
+tensorflow-hub==0.16.1
+tensorflow-io-gcs-filesystem==0.37.1
+tf-keras==2.19.0
+opencv-python-headless==4.10.0.84
+numpy==1.26.4
+
+# Web framework
+flask==3.1.0
+flask-cors==6.0.2
+flask-login==0.6.3
+flask-bcrypt==1.0.1
+gunicorn==26.0.0
+
+# Database
+pymongo[srv]==4.9.2
+certifi==2025.1.31
+
+# Validation / config
+pydantic[email]==2.13.4
+email-validator==2.3.0
+python-dotenv==1.0.1

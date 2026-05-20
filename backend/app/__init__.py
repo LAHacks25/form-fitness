@@ -48,8 +48,14 @@ def create_app():
     app.camera_service = CameraService()
 
     # --- Mongo ------------------------------------------------------------
-    mongo_uri = app.config.get('MONGO_URI')
-    client = MongoClient(mongo_uri, tls=True, tlsCAFile=certifi.where())
+    # Conditional TLS: Atlas URIs (mongodb+srv://) require TLS; local mongo:7.0
+    # (mongodb://) does not present a certificate and will reject a TLS handshake.
+    mongo_uri = app.config.get('MONGO_URI', '')
+    _use_tls = mongo_uri.startswith('mongodb+srv://')
+    if _use_tls:
+        client = MongoClient(mongo_uri, tls=True, tlsCAFile=certifi.where())
+    else:
+        client = MongoClient(mongo_uri)
 
     try:
         client.admin.command('ping')

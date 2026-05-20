@@ -1,0 +1,13 @@
+# backend/.dockerignore
+.env
+*.env
+.env.*
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+tests/
+.git/
+.gitignore
+*.md

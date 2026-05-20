@@ -72,7 +72,12 @@ Plans:
   3. The dashboard hero shows live video in a rounded card alongside a `text-7xl` rep counter that spring-pulses on each new rep and a color-coded grade badge with sparkline beneath it
   4. The exercise selector uses shadcn `Tabs` (3-pill segmented control); the workout logger uses shadcn `Table` with working search filter, `Dialog` for add/edit, and `AlertDialog` for delete
   5. Chrome accessibility audit on the dashboard page reports zero contrast errors; glassmorphism appears only on the video overlay badge, not on content cards
-**Plans**: TBD
+**Plans**: 4 plans
+Plans:
+- [ ] 04-01-PLAN.md — Foundation: Tailwind v4 + shadcn init, @/ alias, OKLCH tokens, FOUC script, ThemeProvider + Toaster, test polyfills, delete ALL legacy CSS in init commit (UI-01/02/03/04/14)
+- [ ] 04-02-PLAN.md — App shell + routing + chat: Sidebar shell (collapsible icon-rail), footer user menu + restyled Logout, AnimatePresence page transitions, Coach Blaze FAB + Sheet (UI-05/15)
+- [ ] 04-03-PLAN.md — Dashboard hero: useExerciseStream hook, VideoCard state machine, spring-pulse RepCounter, GradeBadge + sparkline, 3-pill ExerciseTabs (UI-06/07/08/09/16/14)
+- [ ] 04-04-PLAN.md — Pages: Workout Logger (Table/Dialog/AlertDialog/Skeleton), Login/Signup Card forms, Profile Card grid, Home hero + feature cards (UI-10/11/12/13/14)
 **UI hint**: yes
 
 ---
@@ -84,7 +89,7 @@ Plans:
 | 1. Backend Refactor | 3/3 | Complete | 2026-05-19 |
 | 2. Security Hardening | 3/3 | Complete | 2026-05-20 |
 | 3. Containerization | 3/3 | Complete (pending docker smoke) | 2026-05-20 |
-| 4. UI Revamp | 0/? | Not started | - |
+| 4. UI Revamp | 0/4 | Planned | - |
 
 ---
 
@@ -117,4 +122,4 @@ Phase 4: UI Revamp  (independent — runs last or in parallel with Phase 3)
 ---
 
 *Roadmap created: 2026-05-19*
-*Last updated: 2026-05-20 after Phase 3 planning*
+*Last updated: 2026-05-20 after Phase 4 planning*

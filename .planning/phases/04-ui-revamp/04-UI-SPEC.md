@@ -1,7 +1,8 @@
 ---
 phase: 4
 slug: ui-revamp
-status: draft
+status: approved
+reviewed_at: 2026-05-20
 shadcn_initialized: false
 preset: none (manual CSS-first config — Tailwind v4 @theme, see Pattern 2 in 04-RESEARCH.md)
 created: 2026-05-20
@@ -55,7 +56,7 @@ Exceptions:
 
 ## Typography
 
-Exactly 4 sizes, 2 weights. System font stack, `tabular-nums` on numeric displays.
+Exactly 4 sizes; 2 everyday weights + 1 scoped display exception (3 weight values total: 400/600/900). System font stack, `tabular-nums` on numeric displays.
 
 | Role | Size | Weight | Line Height |
 |------|------|--------|-------------|

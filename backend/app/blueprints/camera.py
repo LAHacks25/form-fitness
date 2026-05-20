@@ -9,6 +9,7 @@ import json
 import time
 
 from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
+from flask_login import current_user, login_required
 
 from ..schemas.camera import ExerciseSelectRequest
 
@@ -17,9 +18,7 @@ camera_bp = Blueprint('camera', __name__)
 
 
 def _session_id():
-    # Phase 2 (SEC-07) replaces this with str(current_user.id) once
-    # @login_required gates the streaming endpoints.
-    return 'default'
+    return str(current_user.id)
 
 
 def _mjpeg_generator(camera_service, session_id):
@@ -42,18 +41,21 @@ def _sse_generator(camera_service, session_id):
 
 
 @camera_bp.get('/api/video_feed')
+@login_required
 def video_feed():
     gen = _mjpeg_generator(current_app.camera_service, _session_id())
     return Response(gen, mimetype='multipart/x-mixed-replace; boundary=frame')
 
 
 @camera_bp.get('/api/stop_camera')
+@login_required
 def stop_camera():
     current_app.camera_service.stop_session(_session_id())
     return jsonify({'message': 'Camera stopped'}), 200
 
 
 @camera_bp.post('/api/send_string')
+@login_required
 def send_string():
     body = ExerciseSelectRequest.model_validate(request.get_json(force=True) or {})
     try:
@@ -66,6 +68,7 @@ def send_string():
 
 
 @camera_bp.get('/api/exercise_data_stream')
+@login_required
 def exercise_data_stream():
     gen = _sse_generator(current_app.camera_service, _session_id())
     resp = Response(stream_with_context(gen), mimetype='text/event-stream')

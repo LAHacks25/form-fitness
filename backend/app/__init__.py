@@ -71,8 +71,14 @@ def create_app():
     # --- Extensions -------------------------------------------------------
     bcrypt.init_app(app)
     login_manager.init_app(app)
-    login_manager.login_view = 'auth.login'
     app.bcrypt = bcrypt
+
+    # SEC-07 — API-only unauthorized handler. Return JSON 401 instead of the
+    # Flask-Login default 302 redirect; a 302 would silently kill MJPEG/SSE
+    # streams (the browser follows the redirect mid-stream and gets HTML).
+    @login_manager.unauthorized_handler
+    def _unauthorized():
+        return jsonify(error='Authentication required'), 401
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -88,7 +94,10 @@ def create_app():
     # --- Pydantic ValidationError -> 422 (REF-06) -------------------------
     @app.errorhandler(ValidationError)
     def _handle_pydantic(exc):
-        return jsonify({'errors': exc.errors(include_url=False)}), 422
+        # include_context=False strips raw ValueError objects from ctx — they
+        # are not JSON-serializable. The user-facing `msg` and `loc` fields
+        # remain, which is what callers need.
+        return jsonify({'errors': exc.errors(include_url=False, include_context=False)}), 422
 
     # --- Blueprints -------------------------------------------------------
     app.register_blueprint(main_bp)

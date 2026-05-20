@@ -39,7 +39,8 @@ def test_profile_no_username_returns_200(client, app):
         pytest.skip("MONGO_URI not configured or MongoDB unreachable — skipping live test")
 
     test_email = "ref08_regression@test.com"
-    test_password = "testpassword123"
+    # SEC-05-compliant: 8+ chars, digit, uppercase
+    test_password = "TestPassword123"
     users_collection = app.mongo_client["FormFitness"]["users"]
 
     # Teardown: remove test user regardless of test outcome

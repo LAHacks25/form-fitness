@@ -79,3 +79,26 @@ def app(stub_movenet):
 def client(app):
     """Flask test client."""
     return app.test_client()
+
+
+@pytest.fixture
+def logged_in_client(client, app):
+    """Test client with an active session.
+
+    Registers a SEC-05-compliant user (digit + uppercase + 8+ chars) and
+    logs them in via the cookie-session auth flow. Yields the same client
+    with the auth cookie already attached. Use this for any test that
+    hits a `@login_required` endpoint.
+
+    Removes any leftover user before registration so password changes
+    between Phase 1/2 test runs don't leave stale credentials.
+    """
+    payload = {'email': 'test@example.com', 'password': 'TestPass1'}
+    users = app.mongo_client['FormFitness']['users']
+    users.delete_many({'email': payload['email']})
+
+    reg = client.post('/api/auth/register', json=payload)
+    assert reg.status_code in (200, 201), f"register failed: {reg.status_code} {reg.data!r}"
+    yield client
+
+    users.delete_many({'email': payload['email']})

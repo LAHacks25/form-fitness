@@ -39,7 +39,7 @@ def test_register_request_empty_body_raises():
 
 def test_register_request_bad_email_raises():
     with pytest.raises(ValidationError):
-        RegisterRequest.model_validate({'email': 'not-an-email', 'password': 'longpassword'})
+        RegisterRequest.model_validate({'email': 'not-an-email', 'password': 'Longpass1'})
 
 
 def test_register_request_short_password_raises():
@@ -48,9 +48,9 @@ def test_register_request_short_password_raises():
 
 
 def test_register_request_valid_succeeds():
-    r = RegisterRequest.model_validate({'email': 'a@b.com', 'password': 'longpassword'})
+    r = RegisterRequest.model_validate({'email': 'a@b.com', 'password': 'Longpass1'})
     assert r.email == 'a@b.com'
-    assert r.password == 'longpassword'
+    assert r.password == 'Longpass1'
 
 
 def test_login_request_valid_succeeds_short_password_too():

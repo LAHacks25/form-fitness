@@ -60,7 +60,7 @@ Migrate the entire frontend to a Tailwind v4 + shadcn/ui foundation with an Appl
 ### Codebase maps
 - `.planning/codebase/STRUCTURE.md` — current frontend file layout (pages + components to be rebuilt/deleted).
 - `.planning/codebase/CONVENTIONS.md` — existing frontend conventions to respect or supersede.
-- `.planning/codebase/CONCERNS.md` — known frontend bugs in scope (broken Workout Logger search filter; duplicate `/dashboard` route; `LogoutButton` missing `await`).
+- `.planning/codebase/CONCERNS.md` — historical bug catalog. **NOTE (per 04-RESEARCH.md): the search-filter, `LogoutButton await`, and duplicate `/dashboard` route bugs were ALREADY fixed in Phase 1/2. Do not re-fix them.** The SSE endpoint is now `/api/exercise_data_stream` (not `pushup_data_stream`).
 - `.planning/codebase/STACK.md` — React 19 / TS 5.7 / Vite 6 / React Router 7 baseline.
 
 ### Current frontend (to migrate/delete)
@@ -74,9 +74,9 @@ Migrate the entire frontend to a Tailwind v4 + shadcn/ui foundation with an Appl
 ## Existing Code Insights
 
 ### Reusable Assets
-- `LogoutButton` logic — kept and restyled into the sidebar footer menu (D-03), also fixing the missing `await` bug noted in CONCERNS.md.
+- `LogoutButton` logic — kept and restyled into the sidebar footer menu (D-03). (The `await` bug was already fixed in Phase 1/2 — restyle only.)
 - `ChatBot` / `ChatForm` / `ChatMessage` Gemini request logic — preserved behind a restyled shadcn Sheet (D-05, D-06).
-- Backend stream contracts — `/api/video_feed` (MJPEG `<img>`) and `/api/pushup_data_stream` (SSE rep/grade) are consumed unchanged by the new `VideoCard` and rep/grade panel.
+- Backend stream contracts — `/api/video_feed` (MJPEG `<img>`) and `/api/exercise_data_stream` (SSE rep/grade — renamed from `pushup_data_stream` in Phase 1/2) are consumed unchanged by the new `VideoCard` and rep/grade panel.
 
 ### Established Patterns
 - React Router 7 SPA with per-page components under `frontend/src/pages/` — the new sidebar shell wraps the authed routes; Home/Login/Signup stay outside the shell.
@@ -85,7 +85,7 @@ Migrate the entire frontend to a Tailwind v4 + shadcn/ui foundation with an Appl
 ### Integration Points
 - New app-shell layout (shadcn Sidebar) wraps Dashboard/Logger/Profile; auth pages and Home render outside the shell.
 - FOUC-prevention inline `<script>` in `index.html` sets the `dark` class before React mounts (UI-03) — pairs with the dark-only decision (D-14).
-- Workout Logger rebuild also fixes the broken search filter (CONCERNS.md) while moving to shadcn `Table` + `Dialog` + `AlertDialog` (UI-10).
+- Workout Logger rebuild moves to shadcn `Table` + `Dialog` + `AlertDialog` (UI-10). (The search filter was already fixed in Phase 1/2 — preserve working behavior, restyle only.)
 
 </code_context>
 

@@ -531,16 +531,11 @@ export function useExerciseStream(active: boolean) {
 | A3 | Damping ~18 produces a ~150ms settle at stiffness 400 | Code Examples (RepCounter) | Low — tune damping during implementation; UI-07 fixes stiffness 400, not damping. |
 | A4 | `npx shadcn@latest init` auto-detects Vite (the `-t vite` flag is optional) | Pattern 1 | Low — if init complains, pass the template flag as the brief specifies. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Exact grade vocabulary for the color-coded Badge (UI-08).**
-   - What we know: SSE field is `grade: string`; pushups returns `'BAD'` and a numeric-derived `formGrade`.
-   - What's unclear: the full set of possible grade strings and where green/yellow/red thresholds fall.
-   - Recommendation: Planner adds a task to read `pushups.py`/`legraise.py`/`shoulderpress.py` `grade()`/`process()` to enumerate grade values before wiring Badge colors. Default mapping: contains "GOOD"→green, "BAD"→red, else→yellow.
+1. **Exact grade vocabulary for the color-coded Badge (UI-08).** — **RESOLVED:** the backend grade is **binary** — `pushups.py`/`legraise.py`/`shoulderpress.py` emit only `'GOOD'` / `'BAD'`. Confirmed during planning and verified by the plan-checker. Mapping locked in 04-03: `GOOD`→green, `BAD`→red, with yellow retained as a defensive non-crashing fallback for any unexpected value.
 
-2. **Does shadcn init overwrite `index.css` (which Phase 1 may have left as a base reset)?**
-   - What we know: shadcn init replaces the entry CSS with its token block.
-   - Recommendation: Back up any intentional global rules before init; this phase deletes globals anyway (Pitfall 1).
+2. **Does shadcn init overwrite `index.css`?** — **RESOLVED:** non-issue — this phase replaces `index.css` wholesale with the Tailwind v4 `@theme` token block and deletes all other globals (handled in 04-01 Task 2). No intentional base-reset rules need preserving.
 
 ## Environment Availability
 

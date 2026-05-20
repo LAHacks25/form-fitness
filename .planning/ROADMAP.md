@@ -56,7 +56,11 @@ Plans:
   3. `docker images form-fitness-backend` shows a final image under 1.5 GB
   4. `docker compose down && docker compose up` preserves all previously logged workouts (named `mongo_data` volume survives)
   5. `curl localhost/api/ping` responds in under 1 second while a browser tab has `/api/video_feed` open — gunicorn's gthread worker is not blocked by the stream
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+- [ ] 03-01-PLAN.md — Backend image + code fixes: multi-stage Dockerfile + gthread gunicorn (DOCK-01) + baked MoveNet (DOCK-02) + pinned requirements.txt (DOCK-09) + wsgi.py + conditional-TLS fix
+- [ ] 03-02-PLAN.md — Frontend image + nginx: node→nginx multi-stage Dockerfile (DOCK-03) + streaming reverse-proxy nginx.conf (DOCK-04)
+- [ ] 03-03-PLAN.md — Compose + env + docs: docker-compose.yml (DOCK-05) + .env.example files (DOCK-06) + one-command bring-up smoke (DOCK-07) + macOS camera README (DOCK-08)
 
 ### Phase 4: UI Revamp
 **Goal**: Every page renders with the Apple Fitness–style dark theme using Tailwind v4 and shadcn/ui components; per-page CSS files are eliminated; the dashboard hero delivers the core webcam workout experience with live rep counter, grade badge, and exercise selector
@@ -79,7 +83,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Backend Refactor | 3/3 | Complete | 2026-05-19 |
 | 2. Security Hardening | 3/3 | Complete | 2026-05-20 |
-| 3. Containerization | 0/? | Not started | - |
+| 3. Containerization | 0/3 | Not started | - |
 | 4. UI Revamp | 0/? | Not started | - |
 
 ---
@@ -113,4 +117,4 @@ Phase 4: UI Revamp  (independent — runs last or in parallel with Phase 3)
 ---
 
 *Roadmap created: 2026-05-19*
-*Last updated: 2026-05-19 after Phase 2 planning*
+*Last updated: 2026-05-20 after Phase 3 planning*

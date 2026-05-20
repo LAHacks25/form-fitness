@@ -7,16 +7,17 @@ import Login from "./pages/login";
 import WorkoutLogger from "./pages/workoutlogger/workoutlogger";
 import Signup from "./pages/signup";
 import Profile from "./pages/profile";
+import { RequireAuth } from "./components/RequireAuth";
 
 function App() {
   return (
     <div className="App">
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
         <Route path="/login" element={<Login />} />
-        <Route path="/workouttracker" element={<WorkoutLogger />} />
-        <Route path="/profile" element={<Profile />} />
+        <Route path="/workouttracker" element={<RequireAuth><WorkoutLogger /></RequireAuth>} />
+        <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
         <Route path="/signup" element={<Signup />} />
       </Routes>
     </div>

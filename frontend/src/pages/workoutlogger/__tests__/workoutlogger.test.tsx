@@ -1,27 +1,15 @@
 /**
- * REF-11 regression test.
+ * REF-11 regression test + empty-state + delete guards.
  *
  * Asserts that typing in the WorkoutLogger search box filters the rendered
  * list — i.e., the component renders from `filtered`, not `workouts`.
  *
- * This test will FAIL if line 166 reverts to workouts.map.
+ * This test will FAIL if the render reverts to workouts.map.
  */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import WorkoutLogger from "../workoutlogger";
-
-// Mock react-icons used in the component
-vi.mock("react-icons/fi", () => ({
-  FiPlus: () => <span>+</span>,
-  FiSearch: () => <span>search</span>,
-  FiChevronDown: () => <span>v</span>,
-}));
-
-// Mock NavBar to avoid router dependency
-vi.mock("../../../components/Navbar", () => ({
-  NavBar: () => <nav data-testid="navbar" />,
-}));
 
 // Mock uuid
 vi.mock("uuid", () => ({
@@ -74,8 +62,8 @@ describe("WorkoutLogger search filter (REF-11)", () => {
       expect(screen.getByText("Push Day")).toBeInTheDocument();
     });
 
-    // Type "leg" in the search input (placeholder is "Search")
-    const searchInput = screen.getByPlaceholderText("Search");
+    // Type "leg" in the search input (placeholder is "Search workouts...")
+    const searchInput = screen.getByPlaceholderText("Search workouts...");
     await user.type(searchInput, "leg");
 
     // Only "Leg Day" should be visible
@@ -91,7 +79,7 @@ describe("WorkoutLogger search filter (REF-11)", () => {
       expect(screen.getByText("Push Day")).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByPlaceholderText("Search");
+    const searchInput = screen.getByPlaceholderText("Search workouts...");
     await user.type(searchInput, "leg");
 
     expect(screen.queryByText("Push Day")).not.toBeInTheDocument();
@@ -100,5 +88,45 @@ describe("WorkoutLogger search filter (REF-11)", () => {
 
     expect(screen.getByText("Push Day")).toBeInTheDocument();
     expect(screen.getByText("Leg Day")).toBeInTheDocument();
+  });
+});
+
+describe("WorkoutLogger empty state", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows empty state copy when no workouts exist", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ workouts: [] }),
+      text: async () => "",
+    } as unknown as Response);
+
+    render(<WorkoutLogger />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("No workouts logged yet")
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("does not show empty state when workouts exist", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ workouts: MOCK_WORKOUTS }),
+      text: async () => "",
+    } as unknown as Response);
+
+    render(<WorkoutLogger />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Push Day")).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByText("No workouts logged yet")
+    ).not.toBeInTheDocument();
   });
 });

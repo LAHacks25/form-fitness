@@ -21,7 +21,7 @@ describe("VideoCard (D-11/D-12, UI-14)", () => {
 
   it("renders idle state with 'Start Camera' button initially (D-11)", () => {
     render(<VideoCard active={false} grade="" />);
-    expect(screen.getByText(/start camera/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /start camera/i })).toBeTruthy();
   });
 
   it("renders empty-state copy when idle", () => {
@@ -31,7 +31,7 @@ describe("VideoCard (D-11/D-12, UI-14)", () => {
 
   it("shows the MJPEG img when active=true and user clicks Start Camera", () => {
     const { container } = render(<VideoCard active={true} grade="" />);
-    const startButton = screen.getByText(/start camera/i);
+    const startButton = screen.getByRole("button", { name: /start camera/i });
     fireEvent.click(startButton);
     // After clicking start, an img should appear
     const img = container.querySelector("img");
@@ -41,7 +41,7 @@ describe("VideoCard (D-11/D-12, UI-14)", () => {
 
   it("transitions to error state on img onError event (Pitfall 5)", async () => {
     const { container } = render(<VideoCard active={true} grade="" />);
-    const startButton = screen.getByText(/start camera/i);
+    const startButton = screen.getByRole("button", { name: /start camera/i });
     fireEvent.click(startButton);
 
     const img = container.querySelector("img");
@@ -57,7 +57,7 @@ describe("VideoCard (D-11/D-12, UI-14)", () => {
 
   it("shows error copy in error state (D-12)", async () => {
     const { container } = render(<VideoCard active={true} grade="" />);
-    fireEvent.click(screen.getByText(/start camera/i));
+    fireEvent.click(screen.getByRole("button", { name: /start camera/i }));
     const img = container.querySelector("img");
     fireEvent.error(img!);
 
@@ -69,7 +69,7 @@ describe("VideoCard (D-11/D-12, UI-14)", () => {
   it("fires sonner toast.error on img onError event (D-12)", async () => {
     const { toast } = await import("sonner");
     const { container } = render(<VideoCard active={true} grade="" />);
-    fireEvent.click(screen.getByText(/start camera/i));
+    fireEvent.click(screen.getByRole("button", { name: /start camera/i }));
     const img = container.querySelector("img");
     fireEvent.error(img!);
 
@@ -82,7 +82,7 @@ describe("VideoCard (D-11/D-12, UI-14)", () => {
 
   it("Retry button resets the video src with a cache-busting param", async () => {
     const { container } = render(<VideoCard active={true} grade="" />);
-    fireEvent.click(screen.getByText(/start camera/i));
+    fireEvent.click(screen.getByRole("button", { name: /start camera/i }));
     const img = container.querySelector("img") as HTMLImageElement;
     const originalSrc = img.src;
 

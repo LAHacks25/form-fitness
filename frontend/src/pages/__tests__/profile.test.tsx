@@ -6,7 +6,7 @@
  * 2. After data resolves, stat Cards render with the correct values.
  */
 import { render, screen, waitFor } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import Profile from "../profile";
 
 describe("Profile page — Skeleton to Cards loading (D-13, UI-12)", () => {

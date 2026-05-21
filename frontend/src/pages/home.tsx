@@ -73,12 +73,12 @@ export default function Home() {
         </div>
 
         <Button
-          asChild
+          render={<NavLink to={getStartedTarget} />}
           size="lg"
           className="min-w-[160px]"
           disabled={isLoading}
         >
-          <NavLink to={getStartedTarget}>Get Started</NavLink>
+          Get Started
         </Button>
 
         <p className="text-sm text-muted-foreground">

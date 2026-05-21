@@ -19,7 +19,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface NavItem {
   label: string;
@@ -87,14 +86,12 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              asChild
+              render={<NavLink to="/" />}
               tooltip="Form Fitness"
               className="font-semibold text-base"
             >
-              <NavLink to="/">
-                <LayoutDashboard className="size-5" />
-                <span>Form Fitness</span>
-              </NavLink>
+              <LayoutDashboard className="size-5" />
+              <span>Form Fitness</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -104,23 +101,18 @@ export function AppSidebar() {
         <SidebarMenu>
           {navItems.map(({ label, to, icon: Icon }) => (
             <SidebarMenuItem key={to}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <SidebarMenuButton asChild tooltip={label}>
-                    <NavLink
-                      to={to}
-                      className={({ isActive }) =>
-                        isActive ? "text-primary" : ""
-                      }
-                    >
-                      {/* Minimum 44px touch target via size-11 (UI-SPEC) */}
-                      <Icon className="size-5 shrink-0" />
-                      <span>{label}</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </TooltipTrigger>
-                <TooltipContent side="right">{label}</TooltipContent>
-              </Tooltip>
+              <SidebarMenuButton
+                render={
+                  <NavLink
+                    to={to}
+                    className={({ isActive }) => (isActive ? "text-primary" : "")}
+                  />
+                }
+                tooltip={label}
+              >
+                <Icon className="size-5 shrink-0" />
+                <span>{label}</span>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
@@ -130,34 +122,34 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton
-                  size="lg"
-                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground min-h-[44px]"
-                >
-                  <Avatar className="size-8 rounded-lg">
-                    <AvatarFallback className="rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
-                      {avatarFallback}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-semibold">
-                      {userEmail || "User"}
-                    </span>
-                  </div>
-                </SidebarMenuButton>
+              <DropdownMenuTrigger
+                render={
+                  <SidebarMenuButton
+                    size="lg"
+                    className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground min-h-[44px]"
+                  />
+                }
+              >
+                <Avatar className="size-8 rounded-lg">
+                  <AvatarFallback className="rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
+                    {avatarFallback}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-semibold">
+                    {userEmail || "User"}
+                  </span>
+                </div>
               </DropdownMenuTrigger>
               <DropdownMenuContent
-                className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
+                className="min-w-56 rounded-lg"
                 side="bottom"
                 align="end"
                 sideOffset={4}
               >
-                <DropdownMenuItem asChild>
-                  <NavLink to="/profile" className="cursor-pointer">
-                    <User className="mr-2 size-4" />
-                    Profile
-                  </NavLink>
+                <DropdownMenuItem render={<NavLink to="/profile" className="cursor-pointer" />}>
+                  <User className="mr-2 size-4" />
+                  Profile
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem

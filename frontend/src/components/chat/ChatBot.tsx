@@ -42,7 +42,7 @@ interface ChatBotProps {
   onClose: () => void;
 }
 
-const ChatBot = ({ onClose }: ChatBotProps) => {
+const ChatBot = ({ onClose: _onClose }: ChatBotProps) => {
   const [chatHistory, setChatHistory] = useState<ChatMessageType[]>([]);
 
   const generateBotResponse = async (

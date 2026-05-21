@@ -15,7 +15,7 @@ progress:
 # Project State: Form Fitness Modernization
 
 **Last updated:** 2026-05-21
-**Updated by:** executor (04-03 complete)
+**Updated by:** executor (04-04 complete — checkpoint: human-verify)
 
 ---
 
@@ -32,7 +32,7 @@ progress:
 ## Current Position
 
 Phase: 04 (UI Revamp) — EXECUTING
-Plan: 4 of 4
+Plan: 4 of 4 (complete — awaiting human verify checkpoint)
 **Phase:** 1 — Backend Refactor
 **Plan:** None yet (phase not started)
 **Status:** Executing Phase 04
@@ -80,6 +80,11 @@ Progress: [░░░░░░░░░░░░░░░░░░░░] 0% (0/4
 - **Sidebar footer auth (T-04-AUTH):** AppSidebar fetches /api/auth/check_auth then /api/auth/profile as fallback for email; shows "User" fallback if unauthenticated
 - **XSS guard (T-04-XSS):** ChatMessage.tsx renders plain {chat.text} — no dangerouslySetInnerHTML — React JSX escaping is the safety layer
 - **RequireAuth guard preserved (T-04-EOP):** AppShell wraps authed routes INSIDE RequireAuth; guard not removed when adding the sidebar shell
+- **T-04-V7 applied:** Login/Signup show generic "Incorrect email or password." — raw backend data.error only console.error'd (no trace in UI)
+- **Profile relative URL bug fixed:** Original profile.tsx used relative "api/mongoget" (no leading slash); rebuilt with "/api/mongoget"
+- **Auth forms inlined (D-10 complete):** AuthForm.tsx fetch logic inlined into centered Card forms; AuthForm.tsx deleted
+- **Carousel deleted (D-08 complete):** Carousel.tsx deleted; Home rebuilt as hero + feature Cards
+- **Home Get-Started gate:** check_auth → /dashboard if authenticated, else /signup (preserved from original)
 - **FOUC script (T-04-IH):** Static literals only in inline script — no interpolated/untrusted data
 - **macOS Docker camera:** Not possible (Docker Desktop cannot pass `/dev/video*`). Backend runs on host for dev; Docker is the Linux deployment artifact. NO `devices:` block in compose.
 - **MoveNet bake path:** `ENV TFHUB_CACHE_DIR=/app/models` + build-stage `hub.load(...)` — both must be present or runtime re-downloads
@@ -116,19 +121,17 @@ None at initialization.
 
 ## Session Continuity
 
-**To resume:** Phase 04 Plan 03 complete (checkpoint reached — human verify). Next: 04-04-PLAN.md (remaining pages: Home, Login, Signup, Profile, WorkoutLogger).
+**To resume:** Phase 04 Plan 04 complete (checkpoint reached — human verify). All 4 plans of Phase 4 implementation are done; awaiting human visual verification of Logger/Login/Signup/Profile/Home pages.
 
-**Files of interest for Phase 4 continuation:**
+**Files of interest for verification:**
 
-- `frontend/src/components/layout/AppShell.tsx` — SidebarProvider + AppSidebar + SidebarInset (complete)
-- `frontend/src/components/layout/AppSidebar.tsx` — collapsible icon-rail nav + footer user menu (complete)
-- `frontend/src/components/chat/CoachBlazeFab.tsx` — FAB + Sheet chat panel (complete)
-- `frontend/src/App.tsx` — AnimatePresence + AppShell + keyed Routes (complete)
-- `frontend/src/components/ui/sidebar.tsx` — shadcn Sidebar primitive (generated, ready to use)
-- `frontend/src/index.css` — OKLCH brand tokens (complete)
-- `frontend/src/hooks/useExerciseStream.ts` — SSE hook (complete, plan 03)
-- `frontend/src/components/dashboard/*.tsx` — VideoCard, RepCounter, GradeBadge, GradeSparkline, ExerciseTabs (complete, plan 03)
-- `frontend/src/pages/dashboard.tsx` — two-column hero rebuilt (complete, plan 03)
+- `frontend/src/pages/workoutlogger/workoutlogger.tsx` — Table + Dialog + AlertDialog + Skeleton (plan 04)
+- `frontend/src/pages/login.tsx` — centered Card form with inline validation (plan 04)
+- `frontend/src/pages/signup.tsx` — centered Card form with inline validation (plan 04)
+- `frontend/src/pages/profile.tsx` — Card grid + Avatar + Skeleton loading (plan 04)
+- `frontend/src/pages/home.tsx` — hero + feature Cards (plan 04)
+- `frontend/src/components/AuthForm.tsx` — DELETED (D-10)
+- `frontend/src/components/Carousel.tsx` — DELETED (D-08)
 
 ---
 

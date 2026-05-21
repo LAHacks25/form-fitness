@@ -90,7 +90,7 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 04-01-PLAN.md — Foundation: Tailwind v4 + shadcn init, @/ alias, OKLCH tokens, FOUC script, ThemeProvider + Toaster, test polyfills, delete ALL legacy CSS in init commit (UI-01/02/03/04/14)
+- [x] 04-01-PLAN.md — Foundation: Tailwind v4 + shadcn init, @/ alias, OKLCH tokens, FOUC script, ThemeProvider + Toaster, test polyfills, delete ALL legacy CSS in init commit (UI-01/02/03/04/14) ✓ 2026-05-20
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -109,7 +109,7 @@ Plans:
 | 1. Backend Refactor | 3/3 | Complete | 2026-05-19 |
 | 2. Security Hardening | 3/3 | Complete | 2026-05-20 |
 | 3. Containerization | 3/3 | Complete (pending docker smoke) | 2026-05-20 |
-| 4. UI Revamp | 0/4 | Planned | - |
+| 4. UI Revamp | 1/4 | Executing | - |
 
 ---
 

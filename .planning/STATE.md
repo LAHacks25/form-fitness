@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-last_updated: "2026-05-20T23:56:08.624Z"
+last_updated: "2026-05-21T01:03:18.450Z"
 progress:
   total_phases: 4
   completed_phases: 3
@@ -14,8 +14,8 @@ progress:
 
 # Project State: Form Fitness Modernization
 
-**Last updated:** 2026-05-19
-**Updated by:** roadmapper (initialization)
+**Last updated:** 2026-05-20
+**Updated by:** executor (04-01 complete)
 
 ---
 
@@ -23,7 +23,7 @@ progress:
 
 **Core Value:** A user opens the dashboard, picks an exercise, and gets live, accurate rep counting and form grading from their webcam — no install, no setup.
 
-**Current Focus:** Phase 1 — Backend Refactor
+**Current Focus:** Phase 04 — UI Revamp
 
 **Milestone:** Modernization (UI Revamp + Security Hardening + Containerization)
 
@@ -31,9 +31,11 @@ progress:
 
 ## Current Position
 
+Phase: 04 (UI Revamp) — EXECUTING
+Plan: 2 of 4
 **Phase:** 1 — Backend Refactor
 **Plan:** None yet (phase not started)
-**Status:** Ready to execute
+**Status:** Executing Phase 04
 
 ```
 Progress: [░░░░░░░░░░░░░░░░░░░░] 0% (0/4 phases complete)
@@ -54,8 +56,8 @@ Progress: [░░░░░░░░░░░░░░░░░░░░] 0% (0/4
 
 ## Performance Metrics
 
-**Plans executed:** 0
-**Plans succeeded first try:** 0
+**Plans executed:** 10
+**Plans succeeded first try:** 10
 **Plans required repair:** 0
 **Repair budget consumed:** 0/2 per plan
 
@@ -67,7 +69,11 @@ Progress: [░░░░░░░░░░░░░░░░░░░░] 0% (0/4
 
 - **gunicorn worker model:** `gthread` (NOT `gevent`) — `cv2.VideoCapture.read()` is a blocking C extension; gevent cannot yield inside it. Config: `workers=1, threads=4, timeout=0, preload_app=True`
 - **Camera registry key:** `current_user.id` — requires `@login_required` on all camera/SSE endpoints (Phase 2 gates this)
-- **Tailwind migration:** All 7 per-page `.css` files deleted in the same commit as `npx shadcn@latest init` — incremental migration causes specificity wars
+- **Tailwind migration:** All 18 legacy CSS files deleted in the same commit as Tailwind init + index.css replacement (UI-02) — incremental migration causes specificity wars
+- **shadcn init sequence:** Must pre-seed index.css with @import "tailwindcss" + tsconfig aliases BEFORE running shadcn init (it validates both before proceeding)
+- **react-is override:** Added to package.json before installing recharts to prevent ERESOLVE with React 19 (Pitfall 2)
+- **dark-only ThemeProvider (D-14):** Always applies dark class regardless of stored value; clearing localStorage still renders dark via FOUC fallback "dark"
+- **FOUC script (T-04-IH):** Static literals only in inline script — no interpolated/untrusted data
 - **macOS Docker camera:** Not possible (Docker Desktop cannot pass `/dev/video*`). Backend runs on host for dev; Docker is the Linux deployment artifact. NO `devices:` block in compose.
 - **MoveNet bake path:** `ENV TFHUB_CACHE_DIR=/app/models` + build-stage `hub.load(...)` — both must be present or runtime re-downloads
 - **Service layer scope:** Plain Python modules, no ABCs, no DI framework — ~200 lines total for `camera_service.py`, `auth_service.py`, `workout_service.py`
@@ -103,19 +109,15 @@ None at initialization.
 
 ## Session Continuity
 
-**To resume:** Read `.planning/ROADMAP.md` for phase structure, then run `/gsd:plan-phase 1` to begin Phase 1 planning.
+**To resume:** Phase 04 Plan 01 complete (checkpoint reached at Task 3 human-verify). Next: 04-02-PLAN.md (App shell + routing + chat) after checkpoint approved.
 
-**Files of interest for Phase 1:**
+**Files of interest for Phase 4 continuation:**
 
-- `backend/app/routes.py` — global `cam` / `exercise` (REF-01/02 target)
-- `backend/app/__init__.py` — `create_app()` function (REF-03/04 target)
-- `backend/app/auth_routes.py` — no validation (REF-06/08 target)
-- `backend/pose_estimation/exercises/pushups.py` — double `detect()` (REF-07 target)
-- `backend/config.py` — hardcoded `DEBUG=True` (feeds SEC-04 in Phase 2)
-- `frontend/src/App.tsx` — duplicate `/dashboard` route (REF-10 target)
-- `frontend/src/pages/workoutlogger/workoutlogger.tsx` — search filter bug (REF-11 target)
-- `frontend/src/components/LogoutButton.tsx` — missing `await` (REF-09 target)
-- `frontend/tsconfig.json` — needs `"strict": true` (REF-13 target)
+- `frontend/src/App.tsx` — needs AnimatePresence + AppShell (04-02)
+- `frontend/src/components/ui/sidebar.tsx` — shadcn Sidebar primitive (generated, ready to use)
+- `frontend/src/components/theme-provider.tsx` — dark-only ThemeProvider (complete)
+- `frontend/src/index.css` — OKLCH brand tokens (complete)
+- `frontend/index.html` — FOUC script in place (complete)
 
 ---
 

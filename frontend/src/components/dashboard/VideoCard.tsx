@@ -94,8 +94,10 @@ export function VideoCard({ active, grade }: VideoCardProps) {
                 videoState === "connecting" ? "opacity-0" : "opacity-100"
               )}
               onLoad={() => {
-                // A healthy MJPEG never fires a terminal onLoad — ignore this event.
-                // Pitfall 5: do NOT use onLoad to transition state.
+                // MJPEG (multipart/x-mixed-replace) fires `load` on the first
+                // decoded frame. Use it to reveal the feed (connecting → streaming).
+                // It may fire again per frame; the functional guard keeps it idempotent.
+                setVideoState((s) => (s === "connecting" ? "streaming" : s));
               }}
               onError={handleError}
             />

@@ -3,19 +3,19 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-last_updated: "2026-05-21T01:03:18.450Z"
+last_updated: "2026-05-20T00:00:00.000Z"
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 13
-  completed_plans: 9
-  percent: 69
+  completed_plans: 10
+  percent: 77
 ---
 
 # Project State: Form Fitness Modernization
 
 **Last updated:** 2026-05-20
-**Updated by:** executor (04-01 complete)
+**Updated by:** executor (04-02 complete)
 
 ---
 
@@ -32,7 +32,7 @@ progress:
 ## Current Position
 
 Phase: 04 (UI Revamp) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 **Phase:** 1 — Backend Refactor
 **Plan:** None yet (phase not started)
 **Status:** Executing Phase 04
@@ -73,6 +73,10 @@ Progress: [░░░░░░░░░░░░░░░░░░░░] 0% (0/4
 - **shadcn init sequence:** Must pre-seed index.css with @import "tailwindcss" + tsconfig aliases BEFORE running shadcn init (it validates both before proceeding)
 - **react-is override:** Added to package.json before installing recharts to prevent ERESOLVE with React 19 (Pitfall 2)
 - **dark-only ThemeProvider (D-14):** Always applies dark class regardless of stored value; clearing localStorage still renders dark via FOUC fallback "dark"
+- **AppShell/FAB placement (04-02):** CoachBlazeFab rendered by App.tsx inside AppShell children to avoid circular imports — AppShell itself stays generic
+- **Sidebar footer auth (T-04-AUTH):** AppSidebar fetches /api/auth/check_auth then /api/auth/profile as fallback for email; shows "User" fallback if unauthenticated
+- **XSS guard (T-04-XSS):** ChatMessage.tsx renders plain {chat.text} — no dangerouslySetInnerHTML — React JSX escaping is the safety layer
+- **RequireAuth guard preserved (T-04-EOP):** AppShell wraps authed routes INSIDE RequireAuth; guard not removed when adding the sidebar shell
 - **FOUC script (T-04-IH):** Static literals only in inline script — no interpolated/untrusted data
 - **macOS Docker camera:** Not possible (Docker Desktop cannot pass `/dev/video*`). Backend runs on host for dev; Docker is the Linux deployment artifact. NO `devices:` block in compose.
 - **MoveNet bake path:** `ENV TFHUB_CACHE_DIR=/app/models` + build-stage `hub.load(...)` — both must be present or runtime re-downloads
@@ -109,15 +113,16 @@ None at initialization.
 
 ## Session Continuity
 
-**To resume:** Phase 04 Plan 01 complete (checkpoint reached at Task 3 human-verify). Next: 04-02-PLAN.md (App shell + routing + chat) after checkpoint approved.
+**To resume:** Phase 04 Plan 02 complete. Next: 04-03-PLAN.md (Dashboard hero: useExerciseStream, VideoCard, RepCounter, GradeBadge, ExerciseTabs).
 
 **Files of interest for Phase 4 continuation:**
 
-- `frontend/src/App.tsx` — needs AnimatePresence + AppShell (04-02)
+- `frontend/src/components/layout/AppShell.tsx` — SidebarProvider + AppSidebar + SidebarInset (complete)
+- `frontend/src/components/layout/AppSidebar.tsx` — collapsible icon-rail nav + footer user menu (complete)
+- `frontend/src/components/chat/CoachBlazeFab.tsx` — FAB + Sheet chat panel (complete)
+- `frontend/src/App.tsx` — AnimatePresence + AppShell + keyed Routes (complete)
 - `frontend/src/components/ui/sidebar.tsx` — shadcn Sidebar primitive (generated, ready to use)
-- `frontend/src/components/theme-provider.tsx` — dark-only ThemeProvider (complete)
 - `frontend/src/index.css` — OKLCH brand tokens (complete)
-- `frontend/index.html` — FOUC script in place (complete)
 
 ---
 

@@ -1,20 +1,121 @@
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: "Quicksand", sans-serif;
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Dark-only brand tokens (D-14): identical :root and .dark blocks — no light variant needed */
+:root, .dark {
+  /* Backgrounds */
+  --background: oklch(0.18 0 0);          /* near-zinc-950 */
+  --foreground: oklch(0.985 0 0);         /* near-white */
+
+  /* Cards / surfaces (solid — UI-16) */
+  --card: oklch(0.21 0 0);               /* solid zinc-800 */
+  --card-foreground: oklch(0.985 0 0);
+
+  /* Popover */
+  --popover: oklch(0.21 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+
+  /* Primary: violet brand #6c3bee */
+  --primary: oklch(0.5279 0.2470 287.06);
+  --primary-foreground: oklch(0.985 0 0);
+
+  /* Secondary */
+  --secondary: oklch(0.26 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+
+  /* Muted */
+  --muted: oklch(0.26 0 0);
+  --muted-foreground: oklch(0.65 0 0);
+
+  /* Accent (shadcn generic — not overwritten with teal per anti-pattern) */
+  --accent: oklch(0.26 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+
+  /* Custom brand accents — named tokens, not overwriting shadcn --accent */
+  --accent-teal: oklch(0.3805 0.0328 198.83);   /* #2d4849 */
+  --accent-red: oklch(0.4402 0.0905 21.43);     /* #7D3C3C */
+
+  /* Destructive = accent-red */
+  --destructive: oklch(0.4402 0.0905 21.43);
+  --destructive-foreground: oklch(0.985 0 0);
+
+  /* Borders / inputs */
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+
+  /* Ring = violet primary */
+  --ring: oklch(0.5279 0.2470 287.06);
+
+  /* Radius */
+  --radius: 0.625rem;
+
+  /* Sidebar tokens */
+  --sidebar: oklch(0.21 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.5279 0.2470 287.06);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.26 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.5279 0.2470 287.06);
+
+  /* Chart slots */
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.65 0 0);
+  --chart-3: oklch(0.5279 0.2470 287.06);
+  --chart-4: oklch(0.3805 0.0328 198.83);
+  --chart-5: oklch(0.4402 0.0905 21.43);
 }
 
-html,
-body {
-  background-color: #ffffff; /* Sets the entire page background color */
-  height: 100%; /* Ensures the background covers the full height */
-  margin: 0; /* Removes default margin */
-  padding: 0; /* Removes default padding */
-  box-sizing: border-box;
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-teal: var(--accent-teal);
+  --color-accent-red: var(--accent-red);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
 }
 
-#root {
-  height: 100%;
-  width: 100%;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
 }

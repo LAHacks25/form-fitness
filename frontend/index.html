@@ -3,23 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,100;0,300;0,400;0,700;0,900;1,100;1,300;1,400;1,700;1,900&display=swap"
-      rel="stylesheet"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap"
-      rel="stylesheet"
-    />
-
-    <link
-      href="https://fonts.googleapis.com/css2?family=Michroma&display=swap"
-      rel="stylesheet"
-    />
-
-    <title>Vite + React + TS</title>
+    <title>Form Fitness</title>
+    <script>
+      // FOUC prevention (UI-03, T-04-IH): set dark class before React mounts.
+      // Dark-only (D-14): default dark; localStorage may hold a value but never
+      // overrides to a missing/unknown state — only "light" can suppress dark.
+      // This script contains ONLY static literals — no interpolated/untrusted data.
+      (function () {
+        try {
+          var t = localStorage.getItem("vite-ui-theme") || "dark";
+          document.documentElement.classList.toggle("dark", t !== "light");
+        } catch (e) {
+          document.documentElement.classList.add("dark");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

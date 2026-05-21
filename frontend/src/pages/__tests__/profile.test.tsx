@@ -54,9 +54,10 @@ describe("Profile page — Skeleton to Cards loading (D-13, UI-12)", () => {
 
     render(<Profile />);
 
-    // Email should appear after profile fetch resolves
+    // Email should appear after profile fetch resolves (appears in avatar header + Account card)
     await waitFor(() => {
-      expect(screen.getByText("test@example.com")).toBeInTheDocument();
+      const emailEls = screen.getAllByText("test@example.com");
+      expect(emailEls.length).toBeGreaterThan(0);
     });
 
     // Total workouts count

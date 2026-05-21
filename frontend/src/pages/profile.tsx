@@ -1,72 +1,146 @@
-import logo from "../assets/logo2.jpg";
-import "./profile.css";
 import { useState, useEffect } from "react";
-import { NavBar } from "../components/Navbar";
-import Logout from "../components/LogoutButton";
 
-const Profile = () => {
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+
+interface WorkoutEntry {
+  id: string;
+  title: string;
+  exercises: { exercise: string; sets: number; reps: number }[];
+  date: string;
+}
+
+export default function Profile() {
   const [email, setEmail] = useState("");
   const [totalWorkouts, setTotalWorkouts] = useState(0);
   const [totalReps, setTotalReps] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check login status when component mounts
-    const getUserData = async () => {
-      try {
-        setIsLoading(true);
-        const response = await fetch("/api/auth/profile", {
-          credentials: "include", // Important for cookies/session
-        });
-        const data = await response.json();
-        setEmail(data.email);
-      } catch (error) {
-        console.error("Error checking authentication status:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    let mounted = true;
 
-    getUserData();
-
-    const getWorkoutData = async () => {
+    async function loadAll() {
+      setIsLoading(true);
       try {
-        const response = await fetch("api/mongoget", {
+        // GET /api/auth/profile → { email }
+        const profileRes = await fetch("/api/auth/profile", {
           credentials: "include",
         });
-        const data = await response.json();
-        setTotalWorkouts(data.workouts.length);
+        if (profileRes.ok && mounted) {
+          const profileData = await profileRes.json();
+          setEmail(profileData.email ?? "");
+        }
 
-        let repCount = 0;
-
-        data.workouts.forEach((workout) => {
-          workout.exercises.forEach((exercise) => {
-            repCount += exercise.sets * exercise.reps;
-          });
+        // GET /api/mongoget → { workouts } (normalized path — REF profile.tsx had "api/mongoget")
+        const workoutsRes = await fetch("/api/mongoget", {
+          credentials: "include",
         });
+        if (workoutsRes.ok && mounted) {
+          const workoutsData = await workoutsRes.json();
+          const workouts: WorkoutEntry[] = workoutsData.workouts ?? [];
+          setTotalWorkouts(workouts.length);
 
-        setTotalReps(repCount);
-      } catch (error) {
-        console.error(error);
+          // Total reps = sum of sets * reps across all exercises
+          let repCount = 0;
+          workouts.forEach((workout) => {
+            workout.exercises.forEach((exercise) => {
+              repCount += exercise.sets * exercise.reps;
+            });
+          });
+          setTotalReps(repCount);
+        }
+      } catch (err) {
+        console.error("Error loading profile data:", err);
+      } finally {
+        if (mounted) setIsLoading(false);
       }
-    };
+    }
 
-    getWorkoutData();
+    loadAll();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
+  const initials = email ? email[0].toUpperCase() : "U";
+
   return (
-    <div className="profilePageContainer">
-      <NavBar />
-      <div className="profileContainer">
-        <img src={logo} />
-        <p className="welcome">{`Welcome ${email}!`}</p>
-        <p>Your Overview:</p>
-        <p>{`Total Workouts Recorded: ${totalWorkouts}`}</p>
-        <p>{`Total Reps Recorded: ${totalReps}`}</p>
-        <Logout />
+    <div className="space-y-6 p-6">
+      <h1 className="text-2xl font-semibold text-foreground">Profile</h1>
+
+      {/* Avatar + email */}
+      <div className="flex items-center gap-4">
+        <Avatar className="size-16">
+          <AvatarFallback className="text-xl">{initials}</AvatarFallback>
+        </Avatar>
+        <div>
+          {isLoading ? (
+            <Skeleton className="h-5 w-48" data-slot="skeleton" />
+          ) : (
+            <p className="text-lg font-semibold text-foreground">{email}</p>
+          )}
+          <p className="text-sm text-muted-foreground">Member</p>
+        </div>
+      </div>
+
+      {/* Stat card grid */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Total Workouts */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total Workouts
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <Skeleton className="h-8 w-16" data-slot="skeleton" />
+            ) : (
+              <p className="text-3xl font-bold text-foreground">
+                {totalWorkouts}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Total Reps */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total Reps
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <Skeleton className="h-8 w-16" data-slot="skeleton" />
+            ) : (
+              <p className="text-3xl font-bold text-foreground">{totalReps}</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Account email card */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Account
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <Skeleton className="h-5 w-40" data-slot="skeleton" />
+            ) : (
+              <p className="text-sm text-foreground break-all">{email}</p>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
-};
-
-export default Profile;
+}

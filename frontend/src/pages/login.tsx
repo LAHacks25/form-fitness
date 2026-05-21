@@ -1,26 +1,144 @@
-import AuthForm from "../components/AuthForm";
-import { NavLink } from "react-router-dom";
-import "./login.css";
+import { useState, FormEvent } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
 
-const Login = () => {
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+export default function Login() {
+  const navigate = useNavigate();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  function validateFields(): boolean {
+    let valid = true;
+    if (!isValidEmail(email)) {
+      setEmailError("Enter a valid email.");
+      valid = false;
+    } else {
+      setEmailError("");
+    }
+    if (password.length < 8) {
+      setPasswordError("Password must be at least 8 characters.");
+      valid = false;
+    } else {
+      setPasswordError("");
+    }
+    return valid;
+  }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSubmitError("");
+    if (!validateFields()) return;
+
+    setIsSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        // T-04-V7: only console.error the raw backend trace, never surface it
+        console.error("Login error:", data.error);
+        setSubmitError("Incorrect email or password.");
+        return;
+      }
+
+      navigate("/");
+    } catch (err) {
+      console.error("Network error during login:", err);
+      setSubmitError("Incorrect email or password.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
-    <div className="loginContainer">
-      <div className="left">
-        <p className="welcome">Welcome to Form Fitness</p>
-        <p className="description">
-          Form Fitness is designed for gym-goers of all levels, offering tools
-          to help you track progress, improve performance, and achieve your
-          fitness goals.
-        </p>
-      </div>
-      <div className="authForm">
-        <AuthForm signingUp={false} />
-        <p className="signupPrompt">
-          Don't have an account? <NavLink to="/signup">Sign up here</NavLink>
-        </p>
-      </div>
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader className="space-y-1">
+          <CardTitle className="text-2xl font-semibold">Log In</CardTitle>
+          <CardDescription>
+            Enter your email and password to access your account.
+          </CardDescription>
+        </CardHeader>
+
+        <form onSubmit={handleSubmit}>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+              />
+              {emailError && (
+                <p className="text-xs text-destructive">{emailError}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+              {passwordError && (
+                <p className="text-xs text-destructive">{passwordError}</p>
+              )}
+            </div>
+
+            {submitError && (
+              <p className="text-sm text-destructive">{submitError}</p>
+            )}
+          </CardContent>
+
+          <CardFooter className="flex flex-col gap-3">
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? "Logging in…" : "Log In"}
+            </Button>
+            <p className="text-sm text-muted-foreground text-center">
+              Don't have an account?{" "}
+              <NavLink
+                to="/signup"
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                Sign up here
+              </NavLink>
+            </p>
+          </CardFooter>
+        </form>
+      </Card>
     </div>
   );
-};
-
-export default Login;
+}

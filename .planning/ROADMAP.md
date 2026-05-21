@@ -95,7 +95,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [x] 04-02-PLAN.md — App shell + routing + chat: Sidebar shell (collapsible icon-rail), footer user menu + restyled Logout, AnimatePresence page transitions, Coach Blaze FAB + Sheet (UI-05/15) ✓ 2026-05-20
-- [ ] 04-03-PLAN.md — Dashboard hero: useExerciseStream hook, VideoCard state machine, spring-pulse RepCounter, GradeBadge + sparkline, 3-pill ExerciseTabs (UI-06/07/08/09/16/14)
+- [x] 04-03-PLAN.md — Dashboard hero: useExerciseStream hook, VideoCard state machine, spring-pulse RepCounter, GradeBadge + sparkline, 3-pill ExerciseTabs (UI-06/07/08/09/16/14) ✓ 2026-05-21 (checkpoint: human-verify)
 - [ ] 04-04-PLAN.md — Pages: Workout Logger (Table/Dialog/AlertDialog/Skeleton), Login/Signup Card forms, Profile Card grid, Home hero + feature cards (UI-10/11/12/13/14)
 
 **UI hint**: yes
@@ -109,7 +109,7 @@ Plans:
 | 1. Backend Refactor | 3/3 | Complete | 2026-05-19 |
 | 2. Security Hardening | 3/3 | Complete | 2026-05-20 |
 | 3. Containerization | 3/3 | Complete (pending docker smoke) | 2026-05-20 |
-| 4. UI Revamp | 2/4 | Executing | - |
+| 4. UI Revamp | 3/4 | Executing (checkpoint) | - |
 
 ---
 
@@ -142,4 +142,4 @@ Phase 4: UI Revamp  (independent — runs last or in parallel with Phase 3)
 ---
 
 *Roadmap created: 2026-05-19*
-*Last updated: 2026-05-20 after Phase 4 planning*
+*Last updated: 2026-05-21 after 04-03 dashboard hero (checkpoint: human-verify)*

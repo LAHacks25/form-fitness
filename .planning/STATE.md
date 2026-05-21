@@ -14,8 +14,8 @@ progress:
 
 # Project State: Form Fitness Modernization
 
-**Last updated:** 2026-05-20
-**Updated by:** executor (04-02 complete)
+**Last updated:** 2026-05-21
+**Updated by:** executor (04-03 complete)
 
 ---
 
@@ -32,7 +32,7 @@ progress:
 ## Current Position
 
 Phase: 04 (UI Revamp) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 **Phase:** 1 — Backend Refactor
 **Plan:** None yet (phase not started)
 **Status:** Executing Phase 04
@@ -74,6 +74,9 @@ Progress: [░░░░░░░░░░░░░░░░░░░░] 0% (0/4
 - **react-is override:** Added to package.json before installing recharts to prevent ERESOLVE with React 19 (Pitfall 2)
 - **dark-only ThemeProvider (D-14):** Always applies dark class regardless of stored value; clearing localStorage still renders dark via FOUC fallback "dark"
 - **AppShell/FAB placement (04-02):** CoachBlazeFab rendered by App.tsx inside AppShell children to avoid circular imports — AppShell itself stays generic
+- **Grade vocabulary (04-03):** BINARY — backend emits only GOOD/BAD; GradeBadge maps GOOD→green, BAD→red, else→yellow (defensive fallback, OQ-1 resolved)
+- **MJPEG state machine (04-03):** driven by img.onError ONLY — healthy MJPEG never fires terminal onLoad (Pitfall 5); Retry cache-busts src with Date.now() key
+- **Glassmorphism scope (04-03):** backdrop-blur ONLY on VideoCard overlay grade badge; all content cards solid bg-zinc-800 (UI-16)
 - **Sidebar footer auth (T-04-AUTH):** AppSidebar fetches /api/auth/check_auth then /api/auth/profile as fallback for email; shows "User" fallback if unauthenticated
 - **XSS guard (T-04-XSS):** ChatMessage.tsx renders plain {chat.text} — no dangerouslySetInnerHTML — React JSX escaping is the safety layer
 - **RequireAuth guard preserved (T-04-EOP):** AppShell wraps authed routes INSIDE RequireAuth; guard not removed when adding the sidebar shell
@@ -113,7 +116,7 @@ None at initialization.
 
 ## Session Continuity
 
-**To resume:** Phase 04 Plan 02 complete. Next: 04-03-PLAN.md (Dashboard hero: useExerciseStream, VideoCard, RepCounter, GradeBadge, ExerciseTabs).
+**To resume:** Phase 04 Plan 03 complete (checkpoint reached — human verify). Next: 04-04-PLAN.md (remaining pages: Home, Login, Signup, Profile, WorkoutLogger).
 
 **Files of interest for Phase 4 continuation:**
 
@@ -123,6 +126,9 @@ None at initialization.
 - `frontend/src/App.tsx` — AnimatePresence + AppShell + keyed Routes (complete)
 - `frontend/src/components/ui/sidebar.tsx` — shadcn Sidebar primitive (generated, ready to use)
 - `frontend/src/index.css` — OKLCH brand tokens (complete)
+- `frontend/src/hooks/useExerciseStream.ts` — SSE hook (complete, plan 03)
+- `frontend/src/components/dashboard/*.tsx` — VideoCard, RepCounter, GradeBadge, GradeSparkline, ExerciseTabs (complete, plan 03)
+- `frontend/src/pages/dashboard.tsx` — two-column hero rebuilt (complete, plan 03)
 
 ---
 

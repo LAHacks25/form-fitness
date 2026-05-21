@@ -55,17 +55,17 @@ Requirements for this modernization milestone. Each maps to a roadmap phase.
 - [ ] **UI-03**: App defaults to dark mode via shadcn `ThemeProvider`; an inline FOUC-prevention `<script>` in `index.html` sets the `dark` class before React mounts
 - [ ] **UI-04**: Color tokens preserve the existing thematic palette — `primary` violet `#6c3bee`, `accent-teal` `#2d4849`, `accent-red` `#7D3C3C` — applied as shadcn CSS variables
 - [ ] **UI-05**: A sidebar nav (shadcn `Sidebar`) replaces the current top `Navbar` for the main app
-- [ ] **UI-06**: Dashboard hero shows a split layout — live video card (rounded corners, soft shadow, glassmorphic overlay badge) on one side, rep counter + grade panel on the other
-- [ ] **UI-07**: Rep counter uses `text-7xl font-black tabular-nums`; each new rep triggers a Framer Motion spring pulse (~150 ms, stiffness 400)
-- [ ] **UI-08**: Form grade displays as a color-coded shadcn `Badge` (green/yellow/red) with a Recharts axis-free sparkline of recent grades beneath it
-- [ ] **UI-09**: Exercise selector uses shadcn `Tabs` as a 3-pill segmented control (pushups / leg raise / shoulder press) — no `<select>` dropdown
+- [x] **UI-06**: Dashboard hero shows a split layout — live video card (rounded corners, soft shadow, glassmorphic overlay badge) on one side, rep counter + grade panel on the other
+- [x] **UI-07**: Rep counter uses `text-7xl font-black tabular-nums`; each new rep triggers a Framer Motion spring pulse (~150 ms, stiffness 400)
+- [x] **UI-08**: Form grade displays as a color-coded shadcn `Badge` (green/yellow/red) with a Recharts axis-free sparkline of recent grades beneath it
+- [x] **UI-09**: Exercise selector uses shadcn `Tabs` as a 3-pill segmented control (pushups / leg raise / shoulder press) — no `<select>` dropdown
 - [ ] **UI-10**: Workout Logger page uses shadcn `Table`, `Dialog` for add/edit, and `AlertDialog` for delete confirmations
 - [ ] **UI-11**: Login and Signup are centered shadcn `Card` forms with inline validation messages
 - [ ] **UI-12**: Profile page rebuilt with shadcn `Card` layout for stats and account actions
 - [ ] **UI-13**: Home / landing page rebuilt with a hero section and feature cards using the new design language
-- [ ] **UI-14**: Skeleton loading states (shadcn `Skeleton`) render anywhere data is fetched; non-blocking feedback uses Sonner toasts
+- [x] **UI-14**: Skeleton loading states (shadcn `Skeleton`) render anywhere data is fetched; non-blocking feedback uses Sonner toasts
 - [ ] **UI-15**: Page transitions use Framer Motion `AnimatePresence` with 250 ms ease-out
-- [ ] **UI-16**: Glassmorphism is used only on the live-video overlay badge — content cards stay solid `bg-zinc-800` to preserve WCAG AA contrast
+- [x] **UI-16**: Glassmorphism is used only on the live-video overlay badge — content cards stay solid `bg-zinc-800` to preserve WCAG AA contrast
 
 ---
 
@@ -150,17 +150,17 @@ Explicitly excluded. Documented to prevent scope creep.
 | UI-03 | Phase 4 | Pending |
 | UI-04 | Phase 4 | Pending |
 | UI-05 | Phase 4 | Pending |
-| UI-06 | Phase 4 | Pending |
-| UI-07 | Phase 4 | Pending |
-| UI-08 | Phase 4 | Pending |
-| UI-09 | Phase 4 | Pending |
+| UI-06 | Phase 4 | Complete (04-03) |
+| UI-07 | Phase 4 | Complete (04-03) |
+| UI-08 | Phase 4 | Complete (04-03) |
+| UI-09 | Phase 4 | Complete (04-03) |
 | UI-10 | Phase 4 | Pending |
 | UI-11 | Phase 4 | Pending |
 | UI-12 | Phase 4 | Pending |
 | UI-13 | Phase 4 | Pending |
-| UI-14 | Phase 4 | Pending |
+| UI-14 | Phase 4 | Complete (04-03) |
 | UI-15 | Phase 4 | Pending |
-| UI-16 | Phase 4 | Pending |
+| UI-16 | Phase 4 | Complete (04-03) |
 
 **Coverage:**
 - v1 requirements: **46 total** (13 REF + 8 SEC + 9 DOCK + 16 UI)

@@ -162,7 +162,7 @@ Plans:
 **Wave 2** *(after Wave 1 — shares backend/app/__init__.py with 05-01)*
 - [x] 05-03-PLAN.md — Remove old OpenCV path: delete MJPEG/SSE/session endpoints, strip CameraWorker + cv2.VideoCapture, drop CAMERA_INDEX, update gunicorn
 **Wave 3** *(after both ends + removal)*
-- [ ] 05-04-PLAN.md — Docker/nginx wiring: nginx WS upgrade headers, backend platform: linux/arm64 in compose, docs update, end-to-end human smoke test
+- [x] 05-04-PLAN.md — Docker/nginx wiring: nginx WS upgrade headers, backend platform: linux/arm64 in compose, docs update, end-to-end human smoke test
 
 ---
 

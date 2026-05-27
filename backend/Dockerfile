@@ -11,10 +11,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install build-time system libraries needed by TF/OpenCV pip wheels
+# System libraries for the TF/OpenCV pip wheels. These are runtime shared
+# libs (cv2 links libGL/libglib at import); the -dev variants don't exist on
+# bookworm (libgl1-dev is not a package) and aren't needed — the wheels are
+# prebuilt. Use the same runtime package names as the final stage.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1-dev \
-    libglib2.0-dev \
+    libgl1 \
+    libglib2.0-0 \
   && rm -rf /var/lib/apt/lists/*
 
 # Create virtualenv — copying venv between stages is cleaner than --target

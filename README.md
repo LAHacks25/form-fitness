@@ -33,17 +33,25 @@ docker compose up
 # App available at http://localhost
 ```
 
-**For the full pose estimation experience** (camera required):
+**For the full pose estimation experience** (camera required) — three terminals:
 ```bash
-# Terminal 1 — backend on host
+# Terminal 1 — mongo in Docker (publishes localhost:27017)
+docker compose up -d mongo
+
+# Terminal 2 — backend on host (needs camera + conda env `lahax`)
 cd backend
+conda activate lahax
 python run.py
 
-# Terminal 2 — frontend on host
+# Terminal 3 — frontend on host
 cd frontend
 npm run dev
 # App available at http://localhost:5173
 ```
+
+> The host-run backend reads `MONGO_URI=mongodb://localhost:27017/FormFitness`
+> from `backend/.env`. Inside full Docker, compose overrides this to the
+> `mongo` service name — so the same `.env` works for both modes.
 
 ### Linux deployment
 

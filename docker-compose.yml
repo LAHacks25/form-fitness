@@ -14,6 +14,11 @@ services:
   mongo:
     image: mongo:7.0
     restart: unless-stopped
+    # Publish to host loopback only so the host-run backend (macOS camera dev)
+    # can reach mongo at localhost:27017. Bound to 127.0.0.1 — not exposed on
+    # the network. In-compose services still reach it via the `mongo` hostname.
+    ports:
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
     healthcheck:
@@ -38,6 +43,9 @@ services:
       FLASK_ENV: production
       FLASK_DEBUG: "false"
       CORS_ORIGINS: "http://localhost"
+      # Override the .env value (which is localhost for host dev). Inside the
+      # compose network, mongo is reached by its service name, not localhost.
+      MONGO_URI: "mongodb://mongo:27017/FormFitness"
     depends_on:
       mongo:
         condition: service_healthy

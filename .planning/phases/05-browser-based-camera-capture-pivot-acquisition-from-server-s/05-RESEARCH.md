@@ -658,21 +658,21 @@ app.register_blueprint(pose_ws_bp)
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Concurrent MoveNet calls: thread safety of `movenet_module`**
+1. **Concurrent MoveNet calls: thread safety of `movenet_module`** ([ASSUMED], medium risk)
    - What we know: TensorFlow's TF Hub `serving_default` signature was designed for production serving. The spike ran with `threaded=True` (one thread per connection) and a single model instance — no corruption was observed at the single-user level.
    - What's unclear: whether concurrent calls from two gthread threads to the same `movenet_module.signatures["serving_default"]` function are safe. TF models are not documented as GIL-reliant but do use global GPU/CPU state internally.
-   - Recommendation: Start with `workers=1, threads=8` so all WS threads share one Python process and the GIL serializes TF calls. If multi-user throughput becomes a concern, test explicitly before increasing workers.
+   - **RESOLVED:** Start with `workers=1, threads=8`; the GIL serializes the TF `serving_default` calls, so concurrent gthread WS connections cannot race the shared read-only module. Revisit only if profiling shows contention. (Configured in Plan 05-03 gunicorn.conf.py.)
 
 2. **`ExerciseTabs` POST to `/api/send_string` must be removed**
    - What we know: `ExerciseTabs.tsx` currently POSTs the exercise name to `/api/send_string` before calling `onExerciseSelect`. With D-02, that endpoint is deleted.
    - What's unclear: whether to keep the exercise selection in a separate HTTP call (new `/api/exercise/select` endpoint) or fold it entirely into the WS connect message.
-   - Recommendation (Claude's discretion, per D-05): fold into the WS connect message — client sends `{"exercise": "pushups"}` as the first WS message. `ExerciseTabs` should only call `onExerciseSelect` and let `VideoCard` handle the WS connect lifecycle.
+   - **RESOLVED:** the exercise name moves into the WS connect message; `ExerciseTabs` calls only `onExerciseSelect` (no HTTP POST). Client sends `{"exercise": "pushups"}` as the first WS message and `VideoCard` owns the WS connect lifecycle. Handled in Plan 05-02.
 
 3. **`useExerciseStream.ts` fate**
    - What we know: It currently drives the SSE connection and returns `{data, connected}` to `dashboard.tsx`. With WS replacing SSE, this hook either becomes a WS consumer or its logic gets inlined into `VideoCard.tsx`.
-   - Recommendation: Rename to `useWorkoutSession.ts` and rewrite as WS client hook. `VideoCard` controls WS lifecycle; `useWorkoutSession` or inline WS state in VideoCard provides `{grade, reps, goodReps, keypoints}` to the dashboard. The cleanest split: VideoCard owns the WS + camera loop and emits metrics up via callbacks.
+   - **RESOLVED:** rewritten/renamed to `useWorkoutSession.ts` (WS consumer). VideoCard owns the WS + camera loop and emits metrics via `onMetrics`; `useWorkoutSession` is the cumulative-rep accumulator invoked from VideoCard's `onMetrics` callback and is NOT a second WS owner. Handled in Plan 05-02.
 
 ---
 

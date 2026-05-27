@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { VideoCard } from "@/components/dashboard/VideoCard";
 import { RepCounter } from "@/components/dashboard/RepCounter";
 import { GradeBadge } from "@/components/dashboard/GradeBadge";
@@ -39,7 +39,38 @@ export default function Dashboard() {
 
   const session = useWorkoutSession(streamActive, selectedExercise ?? "");
 
-  // Wire VideoCard's onMetrics to useWorkoutSession's ingestMetrics
+  // CR-02: track real WS connected state via a ref so handleMetrics can read it
+  // without creating a stale closure (the ref is always current on every render).
+  const wsConnectedRef = useRef(false);
+
+  // CR-02: stable ref to ingestMetrics so callbacks below don't recreate every
+  // time the session state object changes identity (ingestMetrics itself is
+  // stable — its useCallback dep is [active] inside useWorkoutSession).
+  const ingestMetricsRef = useRef(session.ingestMetrics);
+  useEffect(() => { ingestMetricsRef.current = session.ingestMetrics; }, [session.ingestMetrics]);
+
+  // Wire VideoCard's onConnectionChange → useWorkoutSession boundary detection.
+  // Called by VideoCard on WS open (true) and WS close/drop (false).
+  const handleConnectionChange = useCallback(
+    (connected: boolean) => {
+      wsConnectedRef.current = connected;
+      setWsConnected(connected);
+      setWsReconnecting(!connected);
+      // Signal the connection state change to the hook so it can reset the
+      // per-connection baseline on the false → true boundary (D-06 / CR-02).
+      ingestMetricsRef.current({
+        grade: "",
+        reps: 0,
+        goodReps: 0,
+        keypoints: [],
+        connected,
+      });
+    },
+    [] // stable: reads from refs only
+  );
+
+  // Wire VideoCard's onMetrics to useWorkoutSession's ingestMetrics.
+  // connected is read from the ref so this closure never goes stale.
   const handleMetrics = useCallback(
     (metrics: {
       grade: string;
@@ -47,16 +78,14 @@ export default function Dashboard() {
       goodReps: number;
       keypoints: number[][];
     }) => {
-      // Mark as connected (VideoCard only fires onMetrics during streaming)
       const update: MetricsUpdate = {
         ...metrics,
-        connected: true,
+        // CR-02: use the real connected state, not a hardcoded true
+        connected: wsConnectedRef.current,
       };
-      session.ingestMetrics(update);
-      setWsConnected(true);
-      setWsReconnecting(false);
+      ingestMetricsRef.current(update);
     },
-    [session]
+    [] // stable: reads from refs only
   );
 
   // Build grade sparkline history when new grade arrives
@@ -75,6 +104,7 @@ export default function Dashboard() {
     setGradeHistory([]);
     // Activate the WS session once an exercise is selected
     setStreamActive(true);
+    wsConnectedRef.current = false;
     setWsConnected(false);
     setWsReconnecting(false);
   };
@@ -121,6 +151,7 @@ export default function Dashboard() {
             active={selectedExercise !== null}
             exerciseName={selectedExercise ?? ""}
             onMetrics={handleMetrics}
+            onConnectionChange={handleConnectionChange}
           />
         </div>
 

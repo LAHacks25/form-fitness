@@ -115,9 +115,10 @@ class CameraWorker:
 class CameraService:
     """Per-session CameraWorker registry. One process owns one CameraService."""
 
-    def __init__(self):
+    def __init__(self, camera_index=0):
         self._workers = {}
         self._lock = threading.Lock()
+        self._camera_index = camera_index
 
     def start_session(self, session_id, exercise_name, perceiver, exercise_map):
         if exercise_name not in exercise_map:
@@ -134,7 +135,9 @@ class CameraService:
         if existing is not None:
             existing.stop()
 
-        worker = CameraWorker(session_id, exercise_name, perceiver, exercise_cls)
+        worker = CameraWorker(
+            session_id, exercise_name, perceiver, exercise_cls, src=self._camera_index,
+        )
         worker.start()
         with self._lock:
             self._workers[session_id] = worker

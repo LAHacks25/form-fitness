@@ -24,6 +24,11 @@ class Config:
     DEBUG = os.getenv('FLASK_DEBUG', 'false').lower() == 'true'
     MOVENET_MODEL_PATH = os.getenv('MOVENET_MODEL_PATH', MOVENET_MODEL_DEFAULT)
 
+    # OpenCV VideoCapture device index. Default 0 = first device. On macOS with
+    # Continuity Camera enabled, index 0 is the iPhone; the built-in webcam is
+    # usually 1. Set CAMERA_INDEX=1 to pin the built-in cam.
+    CAMERA_INDEX = int(os.getenv('CAMERA_INDEX', '0'))
+
     # SEC-02 — session cookie hardening
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'  # Not 'Strict' — Pitfall 10 (Vite dev proxy)

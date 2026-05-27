@@ -45,7 +45,7 @@ def create_app():
         'legraise': LegRaise,
         'shoulderpress': ShoulderPress,
     }
-    app.camera_service = CameraService()
+    app.camera_service = CameraService(camera_index=app.config.get('CAMERA_INDEX', 0))
 
     # --- Mongo ------------------------------------------------------------
     # Conditional TLS: Atlas URIs (mongodb+srv://) require TLS; local mongo:7.0

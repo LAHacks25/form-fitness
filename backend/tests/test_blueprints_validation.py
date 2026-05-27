@@ -1,12 +1,13 @@
-"""Integration tests for the global ValidationError -> 422 handler (REF-06)
-and the upgraded send_string handler in the camera blueprint.
+"""Integration tests for the global ValidationError -> 422 handler (REF-06).
 
 Notes:
 - Uses the `client` / `app` fixtures from conftest.py — autouse stub_movenet
   prevents any real TF Hub call.
 - Tests skip via the conftest's exception handler if MongoDB is unreachable.
+- The camera /api/send_string validation tests were removed in Phase 5: that
+  endpoint was deleted (D-02) when camera acquisition moved to the browser WS
+  path; exercise selection now travels in the /api/pose WS connect message.
 """
-from unittest.mock import MagicMock
 
 
 def _422_body_has_errors(resp):
@@ -35,21 +36,6 @@ def test_register_short_password_returns_422(client):
 def test_login_malformed_returns_422(client):
     resp = client.post('/api/auth/login', json={})
     _422_body_has_errors(resp)
-
-
-def test_send_string_invalid_exercise_returns_422(client, app):
-    """Camera /api/send_string now uses pydantic — invalid messages 422 via global handler."""
-    app.camera_service.start_session = MagicMock()
-    resp = client.post('/api/send_string', json={'message': 'yoga'})
-    _422_body_has_errors(resp)
-    app.camera_service.start_session.assert_not_called()
-
-
-def test_send_string_valid_exercise_returns_200(client, app):
-    app.camera_service.start_session = MagicMock()
-    resp = client.post('/api/send_string', json={'message': 'pushups'})
-    assert resp.status_code == 200
-    app.camera_service.start_session.assert_called_once()
 
 
 def test_ping_endpoint(client):

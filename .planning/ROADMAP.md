@@ -157,8 +157,8 @@ Phase 4: UI Revamp  (independent — runs last or in parallel with Phase 3)
 **Plans**: 4 plans
 Plans:
 **Wave 1**
-- [ ] 05-01-PLAN.md — Backend WS pose endpoint: flask-sock + Sock extension, /api/pose handler (manual auth, per-conn Perceiver, frame-id loop), create_app wiring (old path kept)
-- [ ] 05-02-PLAN.md — Frontend WS client: WebSocket test mock + rewritten VideoCard (getUserMedia + canvas + skeleton overlay, 6 states) + useWorkoutSession hook + dashboard/ExerciseTabs rewire
+- [x] 05-01-PLAN.md — Backend WS pose endpoint: flask-sock + Sock extension, /api/pose handler (manual auth, per-conn Perceiver, frame-id loop), create_app wiring (old path kept)
+- [x] 05-02-PLAN.md — Frontend WS client: WebSocket test mock + rewritten VideoCard (getUserMedia + canvas + skeleton overlay, 6 states) + useWorkoutSession hook + dashboard/ExerciseTabs rewire
 **Wave 2** *(after Wave 1 — shares backend/app/__init__.py with 05-01)*
 - [ ] 05-03-PLAN.md — Remove old OpenCV path: delete MJPEG/SSE/session endpoints, strip CameraWorker + cv2.VideoCapture, drop CAMERA_INDEX, update gunicorn
 **Wave 3** *(after both ends + removal)*

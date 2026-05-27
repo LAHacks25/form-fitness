@@ -1,7 +1,8 @@
 ---
 phase: 5
 slug: browser-based-camera-capture
-status: draft
+status: approved
+reviewed_at: 2026-05-27
 shadcn_initialized: true
 preset: base-nova / neutral / cssVariables
 created: 2026-05-27

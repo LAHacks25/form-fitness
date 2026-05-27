@@ -3,7 +3,7 @@
 Real-time exercise form-coaching web app: webcam pose estimation (MoveNet) counts
 reps and grades form for pushups, leg raises, and shoulder presses.
 
-## Quick start (Docker — Linux deployment target)
+## Quick start
 
 ```bash
 cp backend/.env.example backend/.env   # then fill in SECRET_KEY
@@ -11,50 +11,38 @@ docker compose up --build
 # App available at http://localhost
 ```
 
-## Docker and macOS — Camera Limitation
+## Running the full stack (Docker — macOS and Linux)
 
-Docker Desktop on macOS cannot pass camera devices (`/dev/video*`) into
-containers. This is a fundamental macOS + Docker Desktop architectural constraint,
-not a bug in this project.
+As of Phase 5, the full stack — including live pose estimation — runs in Docker on macOS
+via a single command:
 
-### What this means
-
-The `docker compose up` command starts the full stack (backend + frontend + MongoDB)
-and all non-camera features work: authentication, workout logging, the Gemini chatbot.
-
-The **live pose estimation pipeline** (MJPEG video feed + rep counting) requires the
-backend to run directly on the host machine with direct webcam access.
-
-### Development workflow on macOS
-
-**For non-camera features** (auth, workout log, chatbot):
 ```bash
-docker compose up
+docker compose up --build
 # App available at http://localhost
 ```
 
-**For the full pose estimation experience** (camera required) — three terminals:
+The browser captures the webcam via the native `getUserMedia()` API and streams frames to
+the backend over WebSocket. The backend never opens a camera device (`/dev/video*`). This
+means Docker Desktop on macOS works without any special device passthrough.
+
+**What to expect on first startup:** The backend service may take 60–90 seconds to reach
+healthy status on first build (TensorFlow and MoveNet weights are baked into the image
+during build — no runtime download).
+
+**Apple Silicon (M1/M2/M3):** The backend service is pinned to `platform: linux/arm64` in
+`docker-compose.yml`. TensorFlow 2.19 ships an official `aarch64` wheel that runs natively
+without AVX emulation.
+
+## Development workflow
+
+For frontend-only iteration without rebuilding the backend Docker image:
+
 ```bash
-# Terminal 1 — mongo in Docker (publishes localhost:27017)
-docker compose up -d mongo
+# Terminal 1 — backend + mongo in Docker
+docker compose up mongo backend
 
-# Terminal 2 — backend on host (needs camera + conda env `lahax`)
-cd backend
-conda activate lahax
-python run.py
-
-# Terminal 3 — frontend on host
+# Terminal 2 — frontend Vite dev server (hot reload)
 cd frontend
 npm run dev
 # App available at http://localhost:5173
 ```
-
-> The host-run backend reads `MONGO_URI=mongodb://localhost:27017/FormFitness`
-> from `backend/.env`. Inside full Docker, compose overrides this to the
-> `mongo` service name — so the same `.env` works for both modes.
-
-### Linux deployment
-
-On a Linux host with a connected webcam, the full Docker stack including camera
-features works as expected. `docker compose up` is the one-command bring-up for
-Linux deployment targets.

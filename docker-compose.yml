@@ -1,11 +1,10 @@
 # docker-compose.yml
 # Single-command bring-up: docker compose up --build
 #
-# IMPORTANT — macOS camera limitation:
-# Docker Desktop on macOS cannot pass /dev/video* into containers.
-# There is intentionally NO device-passthrough block here (no webcam mount).
-# On macOS, run the backend on host: cd backend && python run.py
-# This compose file is the Linux deployment target + local dev for non-camera features.
+# As of Phase 5, the full stack — including the backend — runs in Docker on macOS.
+# The browser captures the webcam via getUserMedia() and streams frames to the
+# backend over WebSocket. The backend never opens /dev/video* or any camera device.
+# There is intentionally NO device-passthrough block here.
 #
 # Data persistence: mongo_data is a NAMED volume. It survives `docker compose down`.
 # It is ONLY wiped by `docker compose down -v` (explicit). Never run that in dev.
@@ -14,9 +13,10 @@ services:
   mongo:
     image: mongo:7.0
     restart: unless-stopped
-    # Publish to host loopback only so the host-run backend (macOS camera dev)
-    # can reach mongo at localhost:27017. Bound to 127.0.0.1 — not exposed on
-    # the network. In-compose services still reach it via the `mongo` hostname.
+    # Publish to host loopback only for local debugging convenience (e.g. mongosh
+    # from the host). Bound to 127.0.0.1 — not exposed on the network.
+    # NOTE: No longer required for camera dev (Phase 5: backend is fully containerized).
+    # In-compose services reach mongo via the `mongo` hostname.
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
@@ -34,6 +34,9 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    platform: linux/arm64   # Native ARM64 on Apple Silicon — TF 2.19 has aarch64 wheel.
+                            # Without this, QEMU emulates x86-64 but lacks AVX → TF crashes
+                            # on import with "Illegal instruction" (Pitfall 4, Phase 5 research).
     env_file:
       - ./backend/.env
     # CORS_ORIGINS: in compose, the browser hits localhost:80 (nginx), which

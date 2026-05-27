@@ -21,3 +21,6 @@ __pycache__/
 
 *.MOV
 
+# Claude Code local config + agent worktrees
+.claude/
+

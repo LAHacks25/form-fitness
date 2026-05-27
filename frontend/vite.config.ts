@@ -15,11 +15,14 @@ export default defineConfig({
     host: 'localhost',
     port: 5173,
     proxy: {
-      // Proxy all /api requests to your Flask backend:
+      // Proxy all /api requests to your Flask backend.
+      // ws: true forwards the /api/pose WebSocket upgrade (Phase 5 transport) —
+      // without it the dev server cannot proxy the pose WebSocket.
       '/api': {
         target: 'http://127.0.0.1:5000',
         changeOrigin: true,
         secure: false,
+        ws: true,
       },
     },
   },

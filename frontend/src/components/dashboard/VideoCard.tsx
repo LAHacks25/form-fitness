@@ -360,6 +360,33 @@ export function VideoCard({
     handleStart();
   }, [stopStream, handleStart]);
 
+  // Attach the captured stream to the <video> element once it is mounted.
+  // handleStart acquires the stream while videoState is still "requesting"
+  // (the <video> only renders in streaming/reconnecting, so videoRef is null
+  // at that point). The transition to "streaming" mounts the element here, so
+  // (re)attach the stream and start playback once the element exists — without
+  // this the feed renders black and the capture loop ships empty frames.
+  useEffect(() => {
+    if (videoState !== "streaming" && videoState !== "reconnecting") return;
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!video || !stream) return;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+    void video.play().catch(() => {});
+    // Size the capture/overlay canvases once the real video dimensions exist.
+    const cap = capCanvasRef.current;
+    if (cap && video.videoWidth) {
+      cap.width = video.videoWidth;
+      cap.height = video.videoHeight;
+      if (overlayRef.current) {
+        overlayRef.current.width = cap.width;
+        overlayRef.current.height = cap.height;
+      }
+    }
+  }, [videoState]);
+
   // Stop everything on unmount or when active becomes false
   useEffect(() => {
     if (!active) {

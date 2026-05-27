@@ -139,6 +139,25 @@ Phase 4: UI Revamp  (independent — runs last or in parallel with Phase 3)
 
 **Critical ordering note:** Phase 1 (camera global-state fix) MUST complete before Phase 3 (Docker/gunicorn). Without it, multi-worker gunicorn silently produces a black MJPEG feed that is very difficult to debug inside a container.
 
+### Phase 5: Browser-based camera capture
+
+**Goal**: Move live camera acquisition from server-side OpenCV (`cv2.VideoCapture`) into the browser via `getUserMedia()`, streaming frames to the backend over WebSocket for MoveNet pose processing. The backend never touches a webcam device — enabling online/cloud deployment and full Docker containerization on any platform — while the browser provides the native camera-permission prompt and device selection. Existing MoveNet inference and exercise grading/rep logic are preserved; only the acquisition + transport layer is rewritten.
+**Depends on**: Phase 4
+**Requirements**: TBD (derive during plan-phase)
+**Success Criteria** (what must be TRUE):
+
+  1. Starting a workout triggers the browser's native camera-permission prompt; the user can pick which camera in the browser, with no server-side device index involved
+  2. The backend contains no `cv2.VideoCapture` call in the live path; it receives frames over WebSocket and returns keypoints + exercise metrics
+  3. The full stack (including the backend) runs in Docker with `docker compose up` on macOS, and pose detection works end-to-end through the browser
+  4. Rep counting and form grading remain correct — frame ordering is preserved across the transport (no dropped/reordered-frame regressions vs. the MJPEG baseline)
+  5. Live feed feels responsive (perceived latency comparable to the current MJPEG feed) at a usable frame rate
+
+**De-risk first**: spike WebSocket frame-shipping latency/bandwidth before committing to the full rewrite. Architecture + rationale documented in `.planning/notes/camera-docker-host-split.md`.
+
+**Plans**: 0 plans
+Plans:
+- [ ] TBD (run /gsd-plan-phase 5 to break down)
+
 ---
 
 *Roadmap created: 2026-05-19*

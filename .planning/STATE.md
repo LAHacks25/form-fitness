@@ -65,6 +65,10 @@ Progress: [░░░░░░░░░░░░░░░░░░░░] 0% (0/4
 
 ## Accumulated Context
 
+### Roadmap Evolution
+
+- Phase 5 added (2026-05-27): Browser-based camera capture — pivot acquisition from server-side OpenCV to browser `getUserMedia()` + WebSocket frame streaming, to enable online deployment and native camera-permission UX. De-risk WS frame-shipping latency first. See `.planning/notes/camera-docker-host-split.md`.
+
 ### Key Decisions (locked in by research)
 
 - **gunicorn worker model:** `gthread` (NOT `gevent`) — `cv2.VideoCapture.read()` is a blocking C extension; gevent cannot yield inside it. Config: `workers=1, threads=4, timeout=0, preload_app=True`

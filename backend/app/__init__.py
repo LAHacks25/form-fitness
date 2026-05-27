@@ -39,12 +39,22 @@ def create_app():
     from pose_estimation.exercises.legraise import LegRaise
     from pose_estimation.exercises.shoulderpress import ShoulderPress
 
+    # Phase 5: expose movenet_module so pose_ws.py can build per-connection
+    # Perciever instances via current_app.movenet_module (Pitfall 2 — the
+    # shared app.perceiver below must NOT be used by the WS handler).
+    app.movenet_module = movenet_module
     app.perceiver = Perciever(movenet_module)
     app.exercise_map = {
         'pushups': Pushups,
         'legraise': LegRaise,
         'shoulderpress': ShoulderPress,
     }
+    # NOTE: app.perceiver and app.camera_service are kept here intentionally
+    # through Wave 1. The still-registered camera_bp (send_string / video_feed)
+    # references current_app.perceiver and current_app.camera_service. Removing
+    # them now would break those routes before Plan 03 (Wave 2) tears them down.
+    # The WS handler in pose_ws.py does NOT use app.perceiver — it creates its
+    # own per-connection Perceiver. (Decision logged: kept-until-Plan-03.)
     app.camera_service = CameraService(camera_index=app.config.get('CAMERA_INDEX', 0))
 
     # --- Mongo ------------------------------------------------------------
@@ -79,6 +89,11 @@ def create_app():
     login_manager.init_app(app)
     app.bcrypt = bcrypt
 
+    # Phase 5: flask-sock initialization (T-05-03 — 8 MB DoS cap, Pitfall 3)
+    from .extensions import sock  # noqa: PLC0415 (local import for clarity)
+    sock.init_app(app)
+    app.config['SOCK_SERVER_OPTIONS'] = {'max_message_size': 8 * 1024 * 1024}
+
     # SEC-07 — API-only unauthorized handler. Return JSON 401 instead of the
     # Flask-Login default 302 redirect; a 302 would silently kill MJPEG/SSE
     # streams (the browser follows the redirect mid-stream and gets HTML).
@@ -110,5 +125,9 @@ def create_app():
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(workout_bp)
     app.register_blueprint(camera_bp)
+    # Phase 5: import pose_ws to trigger @sock.route('/api/pose') registration.
+    # flask-sock routes attach to the Sock singleton directly — they do NOT
+    # appear in app.url_map. Importing the module is sufficient to register.
+    from .blueprints import pose_ws  # noqa: F401, PLC0415
 
     return app

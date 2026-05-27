@@ -65,8 +65,8 @@ Locked to the Phase 4 type scale. No new sizes introduced.
 | Role | Size | Weight | Line Height | Class | Usage in Phase 5 |
 |------|------|--------|-------------|-------|-----------------|
 | Body | 14px | 400 (normal) | 1.5 | `text-sm` | Permission-denied copy, error copy, status messages |
-| Label | 12px | 500 (medium) | 1.5 | `text-xs font-medium` | Connection status label ("Live", "Reconnecting…"), uppercase section labels |
-| Heading | 24px | 600 (semibold) | 1.2 | `text-2xl font-semibold` | Page heading "Dashboard" (unchanged) |
+| Label | 12px | 400 (normal) | 1.5 | `text-xs font-normal` | Connection status label ("Live", "Reconnecting…"), uppercase section labels |
+| Heading | 24px | 900 (black) | 1.2 | `text-2xl font-black` | Page heading "Dashboard" (unchanged) |
 | Display | 72px | 900 (black) | 1 | `text-7xl font-black tabular-nums` | Rep counter (unchanged, UI-07) |
 
 Permission-denied and reconnecting copy uses `text-sm text-muted-foreground` (body role,
@@ -174,7 +174,7 @@ type VideoState =
   1. `<video>` element: `autoPlay playsInline muted className="absolute inset-0 w-full h-full object-cover"` with `transform: scaleX(-1)` for selfie mirror
   2. `<canvas>` overlay: `absolute inset-0 w-full h-full pointer-events-none` with `transform: scaleX(-1)` (matches video mirror — both flipped so skeleton aligns)
   3. UI overlays (absolutely positioned within the video area):
-     - Grade badge: `absolute top-3 left-3` — glassmorphic (`backdrop-blur-md bg-black/40 border border-white/20 text-white text-sm font-semibold rounded-lg px-3 py-1`)
+     - Grade badge: `absolute top-3 left-3` — glassmorphic (`backdrop-blur-md bg-black/40 border border-white/20 text-white text-sm font-black rounded-lg px-3 py-1`)
      - Stop button: `absolute bottom-3 right-3` — `variant="outline" size="sm" className="bg-black/50 border-white/20 text-white hover:bg-black/70"`
 - **Canvas sizing:** `cap.width = 384`, height computed from video aspect ratio. The canvas is sized to match capture dimensions (not display dimensions); CSS `width: 100%; height: 100%` stretches it to fit the container.
 - **Skeleton overlay drawing (D-11):** See Skeleton Overlay section below.
@@ -186,7 +186,7 @@ type VideoState =
 - **Scrim:** `absolute inset-0 flex flex-col items-center justify-center bg-black/60 gap-3`
 - **Elements:**
   1. Pulsing amber dot: `animate-pulse inline-block h-3 w-3 rounded-full bg-amber-500`
-  2. Heading copy: `text-sm font-medium text-white` (see Copywriting)
+  2. Heading copy: `text-sm font-normal text-white` (see Copywriting)
   3. Body copy: `text-xs text-zinc-300` — attempt counter: "Attempt N of 5"
   4. Rep counter in the right panel: continues showing the **client's cumulative total** — the number does NOT reset. The rep panel card shows the total with no visual change.
 - **Connection indicator:** `bg-amber-500` dot + "Reconnecting…" label (bottom of right panel)
@@ -200,7 +200,7 @@ This is the locked decision from D-07. NOT a toast. NOT a dead screen.
 - **Layout:** centered column within the video area — same footprint as idle
 - **Elements:**
   1. Icon: `lucide-react` `VideoOff` icon, `className="h-8 w-8 text-muted-foreground mb-1"`
-  2. Heading copy: `text-sm font-medium text-foreground` (see Copywriting)
+  2. Heading copy: `text-sm font-normal text-foreground` (see Copywriting)
   3. Body copy: `text-sm text-muted-foreground max-w-xs` — retry guidance (see Copywriting)
   4. "Retry" Button: `variant="default"` (violet primary) — re-invokes `getUserMedia`
 - **No toast:** D-07 explicitly requires inline state, not transient toast. The Sonner `toast.error` from the MJPEG era is removed.

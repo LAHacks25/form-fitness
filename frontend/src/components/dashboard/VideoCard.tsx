@@ -48,6 +48,12 @@ interface VideoCardProps {
     goodReps: number;
     keypoints: number[][];
   }) => void;
+  /**
+   * Called when the WS connection opens (true) or closes/drops (false).
+   * Used by dashboard to feed the correct `connected` flag into
+   * useWorkoutSession so D-06 cumulative rep accounting fires correctly.
+   */
+  onConnectionChange?: (connected: boolean) => void;
 }
 
 // D-10: capture defaults
@@ -116,6 +122,7 @@ export function VideoCard({
   active,
   exerciseName = "",
   onMetrics,
+  onConnectionChange,
 }: VideoCardProps) {
   const [videoState, setVideoState] = useState<VideoState>("idle");
   const [currentGrade, setCurrentGrade] = useState<string>("");
@@ -130,9 +137,10 @@ export function VideoCard({
   const nextFrameIdRef = useRef(1);
   const reconnectAttemptRef = useRef(0);
   const captureTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  // D-06: client owns cumulative rep total across reconnects
-  const lastConnectionRepsRef = useRef(0);  // server reps seen at last connection boundary
-  const cumulativeRepsRef = useRef(0);       // client-owned total that never resets
+  // WR-03: keep a ref to the current exercise name so reconnect closures always
+  // use the latest value without re-creating connectWS on every prop change.
+  const exerciseRef = useRef(exerciseName);
+  useEffect(() => { exerciseRef.current = exerciseName; }, [exerciseName]);
 
   const stopStream = useCallback(() => {
     if (captureTimerRef.current) {
@@ -181,12 +189,16 @@ export function VideoCard({
   );
 
   const connectWS = useCallback(
-    (exName: string) => {
+    () => {
       const attempt = reconnectAttemptRef.current;
       if (attempt >= BACKOFF_MS.length) {
         setVideoState("error");
         return;
       }
+
+      // WR-03: read exercise name from ref so reconnect closures always see the
+      // current exercise even if the prop changed while a reconnect was pending.
+      const exName = exerciseRef.current;
 
       // T-05-08: derive WS URL from location (same-origin)
       const wsUrl = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/pose`;
@@ -197,8 +209,11 @@ export function VideoCard({
       ws.onopen = () => {
         ws.send(JSON.stringify({ exercise: exName }));
         reconnectAttemptRef.current = 0;
-        // Reset per-connection rep tracking on new connection
-        lastConnectionRepsRef.current = 0;
+        // CR-03: reset backpressure counter at connection start so stranded
+        // in-flight counts from a prior dropped connection don't stall this one.
+        inFlightRef.current = 0;
+        // CR-02: signal new connection boundary to dashboard → useWorkoutSession
+        onConnectionChange?.(true);
         setVideoState("streaming");
       };
 
@@ -215,12 +230,9 @@ export function VideoCard({
           inFlightRef.current = Math.max(0, inFlightRef.current - 1);
           if (d.error) return;
 
-          // D-06: accumulate server deltas into client-owned cumulative total
+          // WR-01: cumulative rep accumulation is the hook's responsibility.
+          // VideoCard forwards raw serverReps; useWorkoutSession owns the total.
           const serverReps = d.reps ?? 0;
-          const delta = Math.max(0, serverReps - lastConnectionRepsRef.current);
-          lastConnectionRepsRef.current = serverReps;
-          cumulativeRepsRef.current += delta;
-
           const grade = d.grade ?? "";
           const goodReps = d.good_reps ?? 0;
           const keypoints = d.keypoints ?? [];
@@ -243,14 +255,20 @@ export function VideoCard({
       };
 
       ws.onclose = () => {
-        // If onclose is null, it means an intentional close — skip reconnect
+        // stopStream sets ws.onclose = null before closing; if this fires with
+        // wsRef still pointing at this ws instance it's an unintentional drop.
         if (wsRef.current !== ws) return;
+        // CR-02: signal disconnect BEFORE scheduling reconnect so the hook can
+        // observe the connection-false → connection-true boundary on reconnect.
+        onConnectionChange?.(false);
         const nextAttempt = reconnectAttemptRef.current + 1;
         reconnectAttemptRef.current = nextAttempt;
         if (nextAttempt <= BACKOFF_MS.length) {
           setVideoState("reconnecting");
           const delay = BACKOFF_MS[nextAttempt - 1] ?? 8000;
-          setTimeout(() => connectWS(exName), delay);
+          // WR-03: connectWS reads exerciseRef.current at call time — no stale
+          // closure on the exercise name across reconnects.
+          setTimeout(() => connectWS(), delay);
         } else {
           setVideoState("error");
         }
@@ -261,7 +279,10 @@ export function VideoCard({
         console.error("VideoCard: WebSocket error");
       };
     },
-    [captureAndSend, onMetrics]
+    // WR-04: exerciseName is now read via exerciseRef (not captured in closure),
+    // so it is NOT a dep here. onConnectionChange and onMetrics are stable
+    // callbacks from dashboard (useCallback). captureAndSend is not called here.
+    [onConnectionChange, onMetrics]
   );
 
   const handleStart = useCallback(async () => {
@@ -269,8 +290,6 @@ export function VideoCard({
     inFlightRef.current = 0;
     nextFrameIdRef.current = 1;
     reconnectAttemptRef.current = 0;
-    cumulativeRepsRef.current = 0;
-    lastConnectionRepsRef.current = 0;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -294,8 +313,8 @@ export function VideoCard({
         }
       }
 
-      // Open WS connection — sends exercise name on open
-      connectWS(exerciseName);
+      // Open WS connection — sends exercise name on open (read via exerciseRef)
+      connectWS();
 
       // Start capture loop at ~24fps
       captureTimerRef.current = setInterval(() => {
@@ -327,7 +346,8 @@ export function VideoCard({
         setVideoState("error");
       }
     }
-  }, [connectWS, captureAndSend, exerciseName]);
+  // WR-03: exerciseName removed from deps — accessed via exerciseRef inside connectWS
+  }, [connectWS, captureAndSend]);
 
   const handleStop = useCallback(() => {
     stopStream();

@@ -1,52 +1,82 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { VideoCard } from "@/components/dashboard/VideoCard";
 import { RepCounter } from "@/components/dashboard/RepCounter";
 import { GradeBadge } from "@/components/dashboard/GradeBadge";
 import { GradeSparkline } from "@/components/dashboard/GradeSparkline";
 import { ExerciseTabs } from "@/components/dashboard/ExerciseTabs";
-import { useExerciseStream } from "@/hooks/useExerciseStream";
+import {
+  useWorkoutSession,
+  type MetricsUpdate,
+} from "@/hooks/useWorkoutSession";
 
 type ExerciseKey = "pushups" | "legraise" | "shoulderpress";
 
 /**
  * Dashboard page — hero centerpiece (D-09).
  * Two-column split: VideoCard (left) + rep/grade panel (right).
- * Stacks vertically on mobile (grid-cols-1), side-by-side on sm+ (sm:grid-cols-2).
  *
- * Layout contract (UI-06):
- *   - Left: VideoCard (MJPEG feed, state machine, glassmorphism ONLY on overlay badge)
- *   - Right: rep counter (text-7xl, spring pulse) + grade badge + sparkline
- *   - ExerciseTabs above the split (3-pill selector → POST /api/send_string)
+ * Phase 5 changes:
+ *   - useExerciseStream replaced by useWorkoutSession (WS-backed via VideoCard onMetrics)
+ *   - VideoCard no longer receives a grade prop — it fires onMetrics callback
+ *   - VideoCard receives exerciseName to pass in the WS connect message (D-05)
+ *   - ExerciseTabs no longer POSTs to /api/send_string (D-02)
+ *   - RepCounter driven from cumulativeReps (D-06: never resets on reconnect)
+ *   - Connection indicator: green Live / amber pulse Reconnecting / zinc Disconnected
  *
- * UI-16: content cards are solid bg-zinc-800; ONLY the VideoCard overlay badge uses
- * backdrop-blur (handled inside VideoCard.tsx).
+ * UI-16: content cards are solid bg-zinc-800; ONLY VideoCard overlay badge uses backdrop-blur.
+ *
+ * VideoCard owns the single WS connection to /api/pose.
+ * useWorkoutSession accumulates metrics from VideoCard's onMetrics callback.
  */
 export default function Dashboard() {
   const [selectedExercise, setSelectedExercise] = useState<ExerciseKey | null>(null);
   const [streamActive, setStreamActive] = useState(false);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [wsReconnecting, setWsReconnecting] = useState(false);
 
   // Accumulate grade history for sparkline (1 = GOOD, 0 = BAD)
   const [gradeHistory, setGradeHistory] = useState<{ v: number }[]>([]);
 
-  const { data, connected } = useExerciseStream(streamActive);
+  const session = useWorkoutSession(streamActive, selectedExercise ?? "");
 
-  // Build grade sparkline history when new grade arrives from SSE
+  // Wire VideoCard's onMetrics to useWorkoutSession's ingestMetrics
+  const handleMetrics = useCallback(
+    (metrics: {
+      grade: string;
+      reps: number;
+      goodReps: number;
+      keypoints: number[][];
+    }) => {
+      // Mark as connected (VideoCard only fires onMetrics during streaming)
+      const update: MetricsUpdate = {
+        ...metrics,
+        connected: true,
+      };
+      session.ingestMetrics(update);
+      setWsConnected(true);
+      setWsReconnecting(false);
+    },
+    [session]
+  );
+
+  // Build grade sparkline history when new grade arrives
   useEffect(() => {
-    if (!data.grade) return;
+    if (!session.grade) return;
     setGradeHistory((prev) => {
-      const v = data.grade === "GOOD" ? 1 : 0;
+      const v = session.grade === "GOOD" ? 1 : 0;
       const newHistory = [...prev, { v }];
-      // Keep last 30 entries for the sparkline
       return newHistory.length > 30 ? newHistory.slice(-30) : newHistory;
     });
-  }, [data.grade, data.reps]); // Update on each new rep (reps change on grade events)
+  }, [session.grade, session.reps]);
 
   const handleExerciseSelect = (exercise: ExerciseKey) => {
     setSelectedExercise(exercise);
     // Reset grade history when switching exercise
     setGradeHistory([]);
-    // Activate the stream once an exercise is selected
+    // Activate the WS session once an exercise is selected
     setStreamActive(true);
+    setWsConnected(false);
+    setWsReconnecting(false);
   };
 
   const exerciseLabel =
@@ -57,6 +87,18 @@ export default function Dashboard() {
       : selectedExercise === "shoulderpress"
       ? "Shoulder Press"
       : null;
+
+  // Connection indicator state per UI-SPEC:
+  // streaming → green "Live"
+  // reconnecting → amber pulse "Reconnecting… (N/5)"
+  // disconnected/inactive → zinc "Disconnected" (or not rendered when idle)
+  const connectionIndicator = wsReconnecting
+    ? { dot: "bg-amber-500 animate-pulse", label: "Reconnecting…" }
+    : wsConnected
+    ? { dot: "bg-green-500", label: "Live" }
+    : streamActive
+    ? { dot: "bg-zinc-500 animate-pulse", label: "Connecting…" }
+    : null;
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -73,11 +115,12 @@ export default function Dashboard() {
 
       {/* Hero split layout — VideoCard (left) + rep/grade panel (right) (UI-06) */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        {/* Left: VideoCard with MJPEG feed state machine */}
+        {/* Left: VideoCard — getUserMedia + WS + skeleton overlay (Phase 5) */}
         <div className="min-h-[320px]">
           <VideoCard
             active={selectedExercise !== null}
-            grade={data.grade}
+            exerciseName={selectedExercise ?? ""}
+            onMetrics={handleMetrics}
           />
         </div>
 
@@ -90,19 +133,19 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* Rep counter — text-7xl font-black tabular-nums + spring pulse (UI-07) */}
+          {/* Rep counter — driven from cumulativeReps (D-06: never resets on reconnect) */}
           <div className="flex flex-col items-center gap-2 flex-1 justify-center py-4">
             <div className="text-sm text-muted-foreground font-medium">Reps</div>
-            <RepCounter reps={data.reps} />
+            <RepCounter reps={session.cumulativeReps} />
             <div className="text-sm text-muted-foreground">
-              {data.goodReps} good
+              {session.goodReps} good
             </div>
           </div>
 
           {/* Grade badge — GOOD→green / BAD→red / else→yellow (UI-08) */}
           <div className="flex flex-col items-center gap-2">
             <div className="text-sm text-muted-foreground font-medium">Form Grade</div>
-            <GradeBadge grade={data.grade} />
+            <GradeBadge grade={session.grade} />
           </div>
 
           {/* Grade sparkline — axis-free recharts, Skeleton while empty (D-13) */}
@@ -111,15 +154,13 @@ export default function Dashboard() {
             <GradeSparkline data={gradeHistory} />
           </div>
 
-          {/* Stream connection indicator */}
-          {streamActive && (
+          {/* Connection status indicator per UI-SPEC */}
+          {connectionIndicator && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span
-                className={`inline-block h-2 w-2 rounded-full ${
-                  connected ? "bg-green-500" : "bg-zinc-500"
-                }`}
+                className={`inline-block h-2 w-2 rounded-full ${connectionIndicator.dot}`}
               />
-              {connected ? "Live" : "Connecting…"}
+              {connectionIndicator.label}
             </div>
           )}
 

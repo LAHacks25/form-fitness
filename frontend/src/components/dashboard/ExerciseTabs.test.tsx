@@ -2,6 +2,11 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ExerciseTabs } from "./ExerciseTabs";
 
+/**
+ * ExerciseTabs tests — Phase 5 update (D-02):
+ * The /api/send_string POST is REMOVED. ExerciseTabs only calls onExerciseSelect.
+ * Exercise name flows into the WS connect message (VideoCard's responsibility).
+ */
 describe("ExerciseTabs (UI-09)", () => {
   let mockFetch: ReturnType<typeof vi.fn>;
 
@@ -20,55 +25,47 @@ describe("ExerciseTabs (UI-09)", () => {
     expect(screen.getByText(/shoulder press/i)).toBeTruthy();
   });
 
-  it("fires POST /api/send_string with message 'legraise' when legraise tab selected", async () => {
+  // D-02: ExerciseTabs must NOT POST to /api/send_string
+  it("D-02: does NOT POST to /api/send_string when legraise tab selected", async () => {
     render(<ExerciseTabs onExerciseSelect={() => {}} />);
     const legRaiseTab = screen.getByText(/leg raises?/i);
     fireEvent.click(legRaiseTab);
 
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/send_string",
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({ message: "legraise" }),
-        })
-      );
-    });
+    // Give time for any potential async POST (should NOT happen)
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mockFetch).not.toHaveBeenCalledWith(
+      "/api/send_string",
+      expect.anything()
+    );
   });
 
-  it("fires POST /api/send_string with message 'pushups' when pushups tab selected", async () => {
+  // D-02: ExerciseTabs must NOT POST to /api/send_string for pushups
+  it("D-02: does NOT POST to /api/send_string when pushups tab selected", async () => {
     render(<ExerciseTabs onExerciseSelect={() => {}} />);
     const pushupTab = screen.getByText(/pushups/i);
     fireEvent.click(pushupTab);
 
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/send_string",
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({ message: "pushups" }),
-        })
-      );
-    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mockFetch).not.toHaveBeenCalledWith(
+      "/api/send_string",
+      expect.anything()
+    );
   });
 
-  it("fires POST /api/send_string with message 'shoulderpress' when shoulder press tab selected", async () => {
+  // D-02: ExerciseTabs must NOT POST to /api/send_string for shoulderpress
+  it("D-02: does NOT POST to /api/send_string when shoulder press tab selected", async () => {
     render(<ExerciseTabs onExerciseSelect={() => {}} />);
     const shoulderTab = screen.getByText(/shoulder press/i);
     fireEvent.click(shoulderTab);
 
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/send_string",
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({ message: "shoulderpress" }),
-        })
-      );
-    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mockFetch).not.toHaveBeenCalledWith(
+      "/api/send_string",
+      expect.anything()
+    );
   });
 
-  it("calls onExerciseSelect callback after tab selection", async () => {
+  it("calls onExerciseSelect callback immediately after tab selection (no POST delay)", async () => {
     const onExerciseSelect = vi.fn();
     render(<ExerciseTabs onExerciseSelect={onExerciseSelect} />);
     const pushupTab = screen.getByText(/pushups/i);

@@ -9,7 +9,6 @@ from pymongo.mongo_client import MongoClient
 from pydantic import ValidationError
 
 from .blueprints.auth import auth_bp
-from .blueprints.camera import camera_bp
 from .blueprints.main import main_bp
 from .blueprints.workout import workout_bp
 from .extensions import bcrypt, login_manager
@@ -17,7 +16,6 @@ from .models.user import User
 from .repositories.user_repository import UserRepository
 from .repositories.workout_repository import WorkoutRepository
 from .services.auth_service import AuthService
-from .services.camera_service import CameraService
 from .services.workout_service import WorkoutService
 
 
@@ -34,28 +32,19 @@ def create_app():
     )
     movenet_module = hub.load(model_path)
 
-    from pose_estimation.Perceiver import Perciever
     from pose_estimation.exercises.pushups import Pushups
     from pose_estimation.exercises.legraise import LegRaise
     from pose_estimation.exercises.shoulderpress import ShoulderPress
 
     # Phase 5: expose movenet_module so pose_ws.py can build per-connection
-    # Perciever instances via current_app.movenet_module (Pitfall 2 — the
-    # shared app.perceiver below must NOT be used by the WS handler).
+    # Perciever instances via current_app.movenet_module (Pitfall 2 — shared
+    # Perceiver removed; each WS connection instantiates its own Perciever).
     app.movenet_module = movenet_module
-    app.perceiver = Perciever(movenet_module)
     app.exercise_map = {
         'pushups': Pushups,
         'legraise': LegRaise,
         'shoulderpress': ShoulderPress,
     }
-    # NOTE: app.perceiver and app.camera_service are kept here intentionally
-    # through Wave 1. The still-registered camera_bp (send_string / video_feed)
-    # references current_app.perceiver and current_app.camera_service. Removing
-    # them now would break those routes before Plan 03 (Wave 2) tears them down.
-    # The WS handler in pose_ws.py does NOT use app.perceiver — it creates its
-    # own per-connection Perceiver. (Decision logged: kept-until-Plan-03.)
-    app.camera_service = CameraService(camera_index=app.config.get('CAMERA_INDEX', 0))
 
     # --- Mongo ------------------------------------------------------------
     # Conditional TLS: Atlas URIs (mongodb+srv://) require TLS; local mongo:7.0
@@ -124,7 +113,6 @@ def create_app():
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(workout_bp)
-    app.register_blueprint(camera_bp)
     # Phase 5: import pose_ws to trigger @sock.route('/api/pose') registration.
     # flask-sock routes attach to the Sock singleton directly — they do NOT
     # appear in app.url_map. Importing the module is sufficient to register.

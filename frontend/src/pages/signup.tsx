@@ -35,8 +35,16 @@ export default function Signup() {
     } else {
       setEmailError("");
     }
+    // Mirror the backend RegisterRequest policy (SEC-05): ≥8 chars,
+    // at least one digit, at least one uppercase letter.
     if (password.length < 8) {
       setPasswordError("Password must be at least 8 characters.");
+      valid = false;
+    } else if (!/[0-9]/.test(password)) {
+      setPasswordError("Password must contain at least one digit.");
+      valid = false;
+    } else if (!/[A-Z]/.test(password)) {
+      setPasswordError("Password must contain at least one uppercase letter.");
       valid = false;
     } else {
       setPasswordError("");
@@ -61,9 +69,14 @@ export default function Signup() {
       const data = await response.json();
 
       if (!response.ok) {
-        // T-04-V7: only console.error the raw backend trace, never surface it
-        console.error("Registration error:", data.error);
-        setSubmitError("Incorrect email or password.");
+        console.error("Registration error:", data);
+        // Surface the actionable reason: a 400 {error} (e.g. email already
+        // registered) or a 422 {errors:[{msg}]} from password-policy checks.
+        const message =
+          data?.error ||
+          data?.errors?.[0]?.msg ||
+          "Could not create account. Please try again.";
+        setSubmitError(message);
         return;
       }
 

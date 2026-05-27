@@ -143,7 +143,7 @@ Phase 4: UI Revamp  (independent — runs last or in parallel with Phase 3)
 
 **Goal**: Move live camera acquisition from server-side OpenCV (`cv2.VideoCapture`) into the browser via `getUserMedia()`, streaming frames to the backend over WebSocket for MoveNet pose processing. The backend never touches a webcam device — enabling online/cloud deployment and full Docker containerization on any platform — while the browser provides the native camera-permission prompt and device selection. Existing MoveNet inference and exercise grading/rep logic are preserved; only the acquisition + transport layer is rewritten.
 **Depends on**: Phase 4
-**Requirements**: TBD (derive during plan-phase)
+**Requirements**: P5-CAM-01, P5-WS-01, P5-CLIENT-01, P5-RECONNECT-01, P5-PERMISSION-01 (new) | revises SEC-07, DOCK-01, DOCK-04, DOCK-07 | supersedes REF-02, DOCK-08
 **Success Criteria** (what must be TRUE):
 
   1. Starting a workout triggers the browser's native camera-permission prompt; the user can pick which camera in the browser, with no server-side device index involved
@@ -154,9 +154,15 @@ Phase 4: UI Revamp  (independent — runs last or in parallel with Phase 3)
 
 **De-risk first**: spike WebSocket frame-shipping latency/bandwidth before committing to the full rewrite. Architecture + rationale documented in `.planning/notes/camera-docker-host-split.md`.
 
-**Plans**: 0 plans
+**Plans**: 4 plans
 Plans:
-- [ ] TBD (run /gsd-plan-phase 5 to break down)
+**Wave 1**
+- [ ] 05-01-PLAN.md — Backend WS pose endpoint: flask-sock + Sock extension, /api/pose handler (manual auth, per-conn Perceiver, frame-id loop), create_app wiring (old path kept)
+- [ ] 05-02-PLAN.md — Frontend WS client: WebSocket test mock + rewritten VideoCard (getUserMedia + canvas + skeleton overlay, 6 states) + useWorkoutSession hook + dashboard/ExerciseTabs rewire
+**Wave 2** *(after Wave 1 — shares backend/app/__init__.py with 05-01)*
+- [ ] 05-03-PLAN.md — Remove old OpenCV path: delete MJPEG/SSE/session endpoints, strip CameraWorker + cv2.VideoCapture, drop CAMERA_INDEX, update gunicorn
+**Wave 3** *(after both ends + removal)*
+- [ ] 05-04-PLAN.md — Docker/nginx wiring: nginx WS upgrade headers, backend platform: linux/arm64 in compose, docs update, end-to-end human smoke test
 
 ---
 

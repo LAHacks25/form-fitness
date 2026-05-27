@@ -65,6 +65,14 @@ def pose_ws(ws):
         msg = ws.receive()
         if msg is None:
             break
+
+        # CR-01: guard against text frames and frames too short to contain the
+        # 8-byte frame-id header.  ws.receive() returns str for text frames;
+        # int.from_bytes() on a str raises TypeError which tears down the handler.
+        if not isinstance(msg, (bytes, bytearray)) or len(msg) < 8:
+            ws.send(json.dumps({'error': 'bad_frame'}))
+            continue
+
         t0 = time.perf_counter()
 
         # Parse 8-byte little-endian frame-id header (D-09 wire protocol)

@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spike 001 — WS round-trip latency</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, system-ui, sans-serif;
+         background: #0b0b0d; color: #e7e7ea; }
+  header { padding: 12px 20px; border-bottom: 1px solid #222; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  header p { margin: 2px 0 0; color: #8a8a93; font-size: 12px; }
+  main { display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 20px; padding: 20px; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  .stage { position: relative; background: #000; border-radius: 14px; overflow: hidden;
+           aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; }
+  /* Mirror both layers so it reads like a selfie and keypoints stay aligned. */
+  #video, #overlay { position: absolute; inset: 0; width: 100%; height: 100%;
+                     transform: scaleX(-1); }
+  #video { object-fit: cover; }
+  .panel { display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #15151a; border: 1px solid #26262e; border-radius: 12px; padding: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase;
+             letter-spacing: .05em; color: #8a8a93; }
+  .big { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 13px; font-weight: 500; color: #8a8a93; }
+  .row { display: flex; justify-content: space-between; padding: 3px 0;
+         font-variant-numeric: tabular-nums; }
+  .row span:last-child { color: #c9c9d2; }
+  .bar { height: 6px; border-radius: 3px; background: #2563eb; margin-top: 2px; }
+  label.ctl { display: block; margin-bottom: 12px; font-size: 12px; color: #b6b6bf; }
+  label.ctl b { color: #e7e7ea; float: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; }
+  button { font: inherit; padding: 9px 14px; border-radius: 9px; border: 1px solid #2e2e38;
+           background: #1d1d24; color: #e7e7ea; cursor: pointer; }
+  button.primary { background: #2563eb; border-color: #2563eb; }
+  button:disabled { opacity: .5; cursor: default; }
+  .btns { display: flex; gap: 8px; }
+  .verdict { font-size: 12px; padding: 8px 10px; border-radius: 8px; margin-top: 8px; }
+  .ok { background: #0f2e1a; color: #5fd38b; }
+  .warn { background: #2e260f; color: #d3b75f; }
+  .bad { background: #2e0f14; color: #d35f6f; }
+  #status { font-size: 12px; color: #8a8a93; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Spike 001 — WebSocket round-trip latency</h1>
+  <p>Webcam → JPEG over WebSocket → MoveNet on Flask → keypoints back → skeleton drawn from <i>server</i> data. This is the Phase 5 data path.</p>
+</header>
+<main>
+  <div>
+    <div class="stage">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+    </div>
+    <p id="status">Click Start to grant camera access…</p>
+    <div class="btns">
+      <button id="start" class="primary">Start</button>
+      <button id="stop" disabled>Stop</button>
+      <button id="export" disabled>Export JSON log</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="card">
+      <h2>Round trip</h2>
+      <div class="big"><span id="rt">—</span> <small>ms</small></div>
+      <div class="big"><span id="fps">—</span> <small>fps received</small></div>
+      <div id="verdict" class="verdict warn">Waiting for frames…</div>
+    </div>
+
+    <div class="card">
+      <h2>Where the time goes (avg ms)</h2>
+      <div class="row"><span>JPEG encode (client)</span><span id="enc">—</span></div>
+      <div class="bar" id="bar-enc" style="width:0"></div>
+      <div class="row"><span>Transport (up+down)</span><span id="net">—</span></div>
+      <div class="bar" id="bar-net" style="width:0"></div>
+      <div class="row"><span>Server decode</span><span id="dec">—</span></div>
+      <div class="bar" id="bar-dec" style="width:0"></div>
+      <div class="row"><span>MoveNet inference</span><span id="inf">—</span></div>
+      <div class="bar" id="bar-inf" style="width:0"></div>
+      <div class="row"><span>Render skeleton</span><span id="ren">—</span></div>
+      <div class="bar" id="bar-ren" style="width:0"></div>
+    </div>
+
+    <div class="card">
+      <h2>Bandwidth</h2>
+      <div class="row"><span>Per frame</span><span id="kb">—</span></div>
+      <div class="row"><span>Throughput</span><span id="mbps">—</span></div>
+      <div class="row"><span>Dropped (backpressure)</span><span id="drop">0</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Controls</h2>
+      <label class="ctl">Capture width <b id="resv">480</b>
+        <input type="range" id="res" min="256" max="960" step="64" value="480"></label>
+      <label class="ctl">JPEG quality <b id="qv">0.6</b>
+        <input type="range" id="q" min="0.2" max="0.95" step="0.05" value="0.6"></label>
+      <label class="ctl">Target send rate <b id="ratev">20</b> fps
+        <input type="range" id="rate" min="5" max="30" step="1" value="20"></label>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const video = $('video'), overlay = $('overlay'), octx = overlay.getContext('2d');
+const cap = document.createElement('canvas'), cctx = cap.getContext('2d', { willReadFrequently: true });
+
+let ws = null, stream = null, timer = null, nextId = 1, inFlight = 0, dropped = 0;
+const MAX_IN_FLIGHT = 2;             // backpressure: drop rather than queue (latency stays honest)
+const pending = new Map();           // frame_id -> {tSend, encMs, bytes}
+const log = [];                      // full per-frame record for export
+const recv = [];                     // recent receive timestamps for FPS
+const avg = {};                      // rolling averages
+
+// COCO-17 skeleton edges (MoveNet keypoint order)
+const EDGES = [[0,1],[0,2],[1,3],[2,4],[0,5],[0,6],[5,7],[7,9],[6,8],[8,10],
+               [5,6],[5,11],[6,12],[11,12],[11,13],[13,15],[12,14],[14,16]];
+
+let RES = 480, QUALITY = 0.6, RATE = 20;
+$('res').oninput  = e => { RES = +e.target.value; $('resv').textContent = RES; resizeCapture(); };
+$('q').oninput    = e => { QUALITY = +e.target.value; $('qv').textContent = QUALITY.toFixed(2); };
+$('rate').oninput = e => { RATE = +e.target.value; $('ratev').textContent = RATE; if (timer) restartTimer(); };
+
+function resizeCapture() {
+  if (!video.videoWidth) return;
+  const ar = video.videoHeight / video.videoWidth;
+  cap.width = RES; cap.height = Math.round(RES * ar);
+  overlay.width = cap.width; overlay.height = cap.height;
+}
+
+$('start').onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 } }, audio: false });
+  } catch (err) { $('status').textContent = 'Camera denied: ' + err; return; }
+  video.srcObject = stream;
+  await video.play();
+  resizeCapture();
+
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { $('status').textContent = 'Connected — streaming.'; restartTimer(); };
+  ws.onclose = () => { $('status').textContent = 'WebSocket closed.'; };
+  ws.onerror = () => { $('status').textContent = 'WebSocket error.'; };
+  ws.onmessage = onResult;
+
+  $('start').disabled = true; $('stop').disabled = false; $('export').disabled = false;
+};
+
+$('stop').onclick = () => {
+  if (timer) clearInterval(timer); timer = null;
+  if (ws) ws.close(); ws = null;
+  if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
+  $('start').disabled = false; $('stop').disabled = true;
+  $('status').textContent = 'Stopped. ' + log.length + ' frames logged. Export to inspect.';
+};
+
+$('export').onclick = () => {
+  const blob = new Blob([JSON.stringify({
+    config_samples: log.map(r => r.cfg), generated: new Date().toISOString(),
+    summary: summarize(), frames: log
+  }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'spike001-latency-log.json';
+  a.click();
+};
+
+function restartTimer() {
+  if (timer) clearInterval(timer);
+  timer = setInterval(captureAndSend, 1000 / RATE);
+}
+
+function captureAndSend() {
+  if (!ws || ws.readyState !== 1 || !video.videoWidth) return;
+  if (inFlight >= MAX_IN_FLIGHT) { dropped++; $('drop').textContent = dropped; return; }
+  cctx.drawImage(video, 0, 0, cap.width, cap.height);
+  const tEnc = performance.now();
+  cap.toBlob(async (blob) => {
+    if (!blob || !ws || ws.readyState !== 1) return;
+    const buf = await blob.arrayBuffer();
+    const encMs = performance.now() - tEnc;
+    const id = nextId++;
+    const out = new Uint8Array(8 + buf.byteLength);
+    new DataView(out.buffer).setBigUint64(0, BigInt(id), true);  // little-endian frame id
+    out.set(new Uint8Array(buf), 8);
+    pending.set(id, { tSend: performance.now(), encMs, bytes: buf.byteLength });
+    inFlight++;
+    ws.send(out);
+  }, 'image/jpeg', QUALITY);
+}
+
+function onResult(ev) {
+  const d = JSON.parse(ev.data);
+  inFlight = Math.max(0, inFlight - 1);
+  const p = pending.get(d.frame_id); pending.delete(d.frame_id);
+  if (!p) return;
+  if (d.error) return;
+
+  const rt = performance.now() - p.tSend;
+  const transport = Math.max(0, rt - d.server_ms);
+
+  const tR = performance.now();
+  drawSkeleton(d.keypoints);
+  const renderMs = performance.now() - tR;
+
+  const rec = {
+    id: d.frame_id, rt, encMs: p.encMs, server_ms: d.server_ms, infer_ms: d.infer_ms,
+    decode_ms: d.decode_ms, transport_ms: transport, render_ms: renderMs, bytes: p.bytes,
+    cfg: { res: RES, quality: QUALITY, rate: RATE }
+  };
+  log.push(rec);
+
+  const now = performance.now();
+  recv.push(now); while (recv.length && now - recv[0] > 1000) recv.shift();
+
+  roll('rt', rt); roll('enc', p.encMs); roll('net', transport); roll('dec', d.decode_ms);
+  roll('inf', d.infer_ms); roll('ren', renderMs); roll('bytes', p.bytes);
+  updateHUD();
+}
+
+function roll(k, v) { avg[k] = avg[k] == null ? v : avg[k] * 0.9 + v * 0.1; }
+
+function updateHUD() {
+  $('rt').textContent  = avg.rt.toFixed(0);
+  $('fps').textContent = recv.length;
+  $('enc').textContent = avg.enc.toFixed(1);
+  $('net').textContent = avg.net.toFixed(1);
+  $('dec').textContent = avg.dec.toFixed(1);
+  $('inf').textContent = avg.inf.toFixed(1);
+  $('ren').textContent = avg.ren.toFixed(1);
+  const kb = avg.bytes / 1024;
+  $('kb').textContent  = kb.toFixed(1) + ' KB';
+  $('mbps').textContent = (kb * 1024 * 8 * recv.length / 1e6).toFixed(2) + ' Mbps';
+
+  const total = avg.enc + avg.net + avg.dec + avg.inf + avg.ren || 1;
+  for (const [k, key] of [['enc','enc'],['net','net'],['dec','dec'],['inf','inf'],['ren','ren']])
+    $('bar-' + k).style.width = Math.min(100, avg[key] / total * 100) + '%';
+
+  const rt = avg.rt, fps = recv.length, v = $('verdict');
+  if (rt < 120 && fps >= 15)      { v.className = 'verdict ok';   v.textContent = `Responsive — ${rt.toFixed(0)}ms @ ${fps}fps`; }
+  else if (rt < 200 && fps >= 10) { v.className = 'verdict warn'; v.textContent = `Usable — ${rt.toFixed(0)}ms @ ${fps}fps`; }
+  else                            { v.className = 'verdict bad';  v.textContent = `Laggy — ${rt.toFixed(0)}ms @ ${fps}fps`; }
+}
+
+function drawSkeleton(kp) {
+  // kp[i] = [y, x, conf], normalized to MoveNet's PADDED SQUARE (resize_with_pad).
+  // Undo the padding to land back in capture-pixel space.
+  const W = cap.width, H = cap.height, side = Math.max(W, H);
+  const padX = (side - W) / 2, padY = (side - H) / 2;
+  const px = i => kp[i][1] * side - padX;
+  const py = i => kp[i][0] * side - padY;
+
+  octx.clearRect(0, 0, W, H);
+  octx.lineWidth = 3; octx.strokeStyle = '#22c55e'; octx.fillStyle = '#f59e0b';
+  for (const [a, b] of EDGES) {
+    if (kp[a][2] < 0.3 || kp[b][2] < 0.3) continue;
+    octx.beginPath(); octx.moveTo(px(a), py(a)); octx.lineTo(px(b), py(b)); octx.stroke();
+  }
+  for (let i = 0; i < 17; i++) {
+    if (kp[i][2] < 0.3) continue;
+    octx.beginPath(); octx.arc(px(i), py(i), 4, 0, 7); octx.fill();
+  }
+}
+
+function summarize() {
+  if (!log.length) return {};
+  const pct = (arr, p) => { const s = [...arr].sort((a,b)=>a-b); return s[Math.floor(s.length*p)]; };
+  const rts = log.map(r => r.rt);
+  const f = k => (log.reduce((s,r)=>s+r[k],0)/log.length);
+  return {
+    frames: log.length,
+    rt_avg_ms: +f('rt').toFixed(1), rt_p50_ms: +pct(rts,0.5).toFixed(1), rt_p95_ms: +pct(rts,0.95).toFixed(1),
+    encode_avg_ms: +f('encMs').toFixed(1), transport_avg_ms: +f('transport_ms').toFixed(1),
+    decode_avg_ms: +f('decode_ms').toFixed(1), infer_avg_ms: +f('infer_ms').toFixed(1),
+    render_avg_ms: +f('render_ms').toFixed(1), bytes_avg: Math.round(f('bytes')), dropped
+  };
+}
+</script>
+</body>
+</html>

@@ -319,17 +319,21 @@ export function VideoCard({
       // Start capture loop at ~24fps
       captureTimerRef.current = setInterval(() => {
         if (wsRef.current && videoRef.current && capCanvasRef.current) {
-          // Size canvas on first frame if not done yet
+          // Keep the capture canvas matched to the REAL video dimensions.
+          // A <canvas> defaults to 300x150 (never 0), so the old
+          // `cap.width === 0` guard never fired — frames were captured
+          // squished to 300x150, distorting aspect ratio enough that MoveNet
+          // confidence collapsed below 0.3 (no skeleton, no reps). Resize
+          // whenever the canvas does not match the current video dimensions.
           const cap = capCanvasRef.current;
-          if (
-            (cap.width === 0 || cap.height === 0) &&
-            videoRef.current.videoWidth
-          ) {
-            cap.width = videoRef.current.videoWidth;
-            cap.height = videoRef.current.videoHeight;
+          const vw = videoRef.current.videoWidth;
+          const vh = videoRef.current.videoHeight;
+          if (vw && vh && (cap.width !== vw || cap.height !== vh)) {
+            cap.width = vw;
+            cap.height = vh;
             if (overlayRef.current) {
-              overlayRef.current.width = cap.width;
-              overlayRef.current.height = cap.height;
+              overlayRef.current.width = vw;
+              overlayRef.current.height = vh;
             }
           }
           captureAndSend(wsRef.current, videoRef.current, cap);

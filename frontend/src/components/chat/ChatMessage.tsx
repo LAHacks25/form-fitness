@@ -1,39 +1,132 @@
+import { Fragment } from "react";
+import { Flame, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-interface ChatMessageType {
+export interface ChatMessageItem {
+  id: string;
   role: "user" | "model";
   text: string;
+  provider?: "backend" | "gemini" | "local";
+  isError?: boolean;
 }
 
 interface ChatMessageProps {
-  chat: ChatMessageType;
+  chat: ChatMessageItem;
+  onRetry?: () => void;
 }
 
-const ChatMessage: React.FC<ChatMessageProps> = ({ chat }) => {
+/**
+ * Safely renders inline **bold** segments using React elements (zero innerHTML / XSS-safe).
+ */
+function renderInlineBold(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
+}
+
+/**
+ * Formats plain/light-markdown bot replies cleanly into paragraphs and bullet rows
+ * without raw markdown clutter.
+ */
+function renderFormattedMessage(text: string): React.ReactNode {
+  const lines = text.split("\n");
+
+  return (
+    <div className="space-y-1.5 whitespace-pre-wrap break-words">
+      {lines.map((rawLine, index) => {
+        const trimmed = rawLine.trim();
+
+        if (!trimmed) {
+          return <div key={index} className="h-1" aria-hidden="true" />;
+        }
+
+        const bulletMatch = trimmed.match(/^[-*•]\s+(.*)$/);
+        if (bulletMatch) {
+          return (
+            <div key={index} className="flex items-start gap-2 pl-0.5">
+              <span
+                className="mt-2 size-1.5 shrink-0 rounded-full bg-primary"
+                aria-hidden="true"
+              />
+              <span className="flex-1">{renderInlineBold(bulletMatch[1])}</span>
+            </div>
+          );
+        }
+
+        const numberedMatch = trimmed.match(/^(\d+\.)\s+(.*)$/);
+        if (numberedMatch) {
+          return (
+            <div key={index} className="flex items-start gap-2 pl-0.5">
+              <span className="font-semibold text-primary shrink-0">
+                {numberedMatch[1]}
+              </span>
+              <span className="flex-1">
+                {renderInlineBold(numberedMatch[2])}
+              </span>
+            </div>
+          );
+        }
+
+        return <p key={index}>{renderInlineBold(rawLine)}</p>;
+      })}
+    </div>
+  );
+}
+
+const ChatMessage: React.FC<ChatMessageProps> = ({ chat, onRetry }) => {
   const isBot = chat.role === "model";
 
   return (
     <div
       className={cn(
-        "flex items-start gap-2",
-        isBot ? "justify-start" : "justify-end flex-row-reverse"
+        "flex items-start gap-2.5",
+        isBot ? "justify-start" : "justify-end"
       )}
     >
       {isBot && (
-        <div className="rounded-full bg-primary size-8 shrink-0 flex items-center justify-center">
-          <span className="text-primary-foreground text-xs font-bold">CB</span>
+        <div
+          className="size-8 shrink-0 rounded-full bg-gradient-to-br from-primary via-violet-500 to-orange-500 flex items-center justify-center shadow-sm mt-0.5"
+          aria-hidden="true"
+        >
+          <Flame className="size-4 text-white" />
         </div>
       )}
+
       <div
         className={cn(
-          "rounded-lg px-3 py-2 max-w-[80%] text-sm",
+          "rounded-2xl px-3.5 py-2.5 max-w-[84%] text-sm leading-relaxed shadow-xs",
           isBot
-            ? "bg-card text-foreground"
-            : "bg-primary text-primary-foreground"
+            ? chat.isError
+              ? "rounded-tl-sm bg-destructive/15 border border-destructive/40 text-foreground"
+              : "rounded-tl-sm bg-secondary/70 border border-border text-foreground"
+            : "rounded-tr-sm bg-primary text-primary-foreground whitespace-pre-wrap break-words"
         )}
       >
-        {/* Plain text rendering via React escaping — safe from XSS (T-04-XSS) */}
-        {chat.text}
+        {isBot ? renderFormattedMessage(chat.text) : chat.text}
+
+        {isBot && chat.isError && onRetry && (
+          <div className="mt-2.5 pt-2 border-t border-destructive/20">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onRetry}
+              className="h-7 gap-1.5 text-xs"
+            >
+              <RotateCcw className="size-3" />
+              Try again
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

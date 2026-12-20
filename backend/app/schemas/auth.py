@@ -6,10 +6,11 @@ global @app.errorhandler(ValidationError) and return HTTP 422.
 
 Phase 2 (SEC-05):
 - RegisterRequest gains digit + uppercase complexity validators (stricter
-  defense at registration time).
-- LoginRequest gains ONLY a `password_not_empty` validator so empty-string
-  passwords are rejected before bcrypt is called. Legacy users with weak
-  passwords must still authenticate — DO NOT add length/complexity here.
+  defense at registration time) and bcrypt 72-byte max length guard.
+- LoginRequest gains ONLY `password_not_empty` and bcrypt 72-byte max length
+  validators so empty/oversized passwords are rejected before bcrypt is called.
+  Legacy users with weak passwords must still authenticate — DO NOT add
+  min-length or complexity validators here.
 """
 from pydantic import BaseModel, EmailStr, field_validator
 
@@ -23,6 +24,13 @@ class RegisterRequest(BaseModel):
     def password_min_length(cls, v: str) -> str:
         if len(v) < 8:
             raise ValueError('Password must be at least 8 characters')
+        return v
+
+    @field_validator('password')
+    @classmethod
+    def password_max_bytes(cls, v: str) -> str:
+        if len(v.encode('utf-8')) > 72:
+            raise ValueError('Password must be at most 72 bytes')
         return v
 
     @field_validator('password')
@@ -52,3 +60,24 @@ class LoginRequest(BaseModel):
         if not v:
             raise ValueError('Password is required')
         return v
+
+    @field_validator('password')
+    @classmethod
+    def password_max_bytes(cls, v: str) -> str:
+        if len(v.encode('utf-8')) > 72:
+            raise ValueError('Password must be at most 72 bytes')
+        return v
+
+
+class UpdateProfileRequest(BaseModel):
+    username: str
+
+    @field_validator('username')
+    @classmethod
+    def username_valid(cls, v: str) -> str:
+        trimmed = v.strip()
+        if not trimmed:
+            raise ValueError('Username must be at least 1 character')
+        if len(trimmed) > 60:
+            raise ValueError('Username must be at most 60 characters')
+        return trimmed

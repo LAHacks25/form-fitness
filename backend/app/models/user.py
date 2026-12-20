@@ -6,10 +6,11 @@ class User(UserMixin):
     def __init__(self, user_data):
         self.id = str(user_data['_id'])
         self.email = user_data['email']
+        self.username = user_data.get('username')
 
     @staticmethod
     def get_by_email(email, users_collection):
-        user_data = users_collection.find_one({'email': email})
+        user_data = users_collection.find_one({'email': email.strip().lower()})
         return User(user_data) if user_data else None
 
     @staticmethod

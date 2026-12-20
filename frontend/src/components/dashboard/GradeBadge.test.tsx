@@ -36,4 +36,12 @@ describe("GradeBadge (UI-08)", () => {
     expect(badge).not.toBeNull();
     expect(badge.className).toMatch(/yellow/);
   });
+
+  it("pairs an accessible icon with each grade (WCAG 1.4.1)", () => {
+    for (const grade of ["GOOD", "BAD", "READY"]) {
+      const { container, unmount } = render(<GradeBadge grade={grade} />);
+      expect(container.querySelector("svg")).not.toBeNull();
+      unmount();
+    }
+  });
 });

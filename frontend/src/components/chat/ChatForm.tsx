@@ -1,82 +1,104 @@
-import { useRef, FormEvent } from "react";
-import { Input } from "@/components/ui/input";
+import { useState, useRef, type FormEvent, type KeyboardEvent } from "react";
+import { Loader2, SendHorizonal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SendHorizonal } from "lucide-react";
+import { Label } from "@/components/ui/label";
 
-// Define the chat message type
-interface ChatMessageType {
-  role: "user" | "model";
-  text: string;
-}
-
-// Define props interface for the component
 interface ChatFormProps {
-  chatHistory: ChatMessageType[];
-  setChatHistory: React.Dispatch<React.SetStateAction<ChatMessageType[]>>;
-  generateBotResponse: (history: ChatMessageType[]) => Promise<void>;
+  onSend: (message: string) => void;
+  isGenerating: boolean;
 }
 
-const ChatForm: React.FC<ChatFormProps> = ({
-  chatHistory,
-  setChatHistory,
-  generateBotResponse,
-}) => {
-  const inputRef = useRef<HTMLInputElement>(null);
+const ChatForm: React.FC<ChatFormProps> = ({ onSend, isGenerating }) => {
+  const [message, setMessage] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleFormSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    // Add null check to prevent TypeScript errors
-    if (!inputRef.current) return;
-
-    const userMessage = inputRef.current.value.trim();
-    if (!userMessage) {
-      return;
-    }
-
-    inputRef.current.value = "";
-
-    setChatHistory((history) => [
-      ...history,
-      { role: "user", text: userMessage },
-    ]);
-
-    // "Thinking..." placeholder pattern preserved verbatim (ChatForm.tsx lines 41-51)
-    setTimeout(() => {
-      setChatHistory((history) => [
-        ...history,
-        { role: "model", text: "Thinking..." },
-      ]);
-
-      generateBotResponse([
-        ...chatHistory,
-        { role: "user", text: userMessage },
-      ]);
-    }, 600);
+  const adjustHeight = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
   };
 
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed = message.trim();
+    if (!trimmed || isGenerating) return;
+
+    onSend(trimmed);
+    setMessage("");
+
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+
+      // IME-safe check: block premature submission during CJK/IME composition
+      // (including Safari's out-of-order keyCode === 229 fallback).
+      if (e.nativeEvent.isComposing || e.keyCode === 229) {
+        return;
+      }
+
+      if (message.trim() && !isGenerating) {
+        formRef.current?.requestSubmit();
+      }
+    }
+  };
+
+  const canSubmit = message.trim().length > 0 && !isGenerating;
+
   return (
-    <form
-      action="#"
-      className="flex items-center gap-2"
-      onSubmit={handleFormSubmit}
-    >
-      <Input
-        ref={inputRef}
-        type="text"
-        placeholder="Message Coach Blaze..."
-        className="flex-1 bg-background"
-        required
-      />
-      <Button
-        type="submit"
-        size="icon"
-        className="size-9 bg-primary hover:bg-primary/90 shrink-0"
-        aria-label="Send message"
+    <div className="shrink-0 border-t border-border p-3 bg-background/80 backdrop-blur-sm">
+      <form
+        ref={formRef}
+        onSubmit={handleSubmit}
+        className="flex items-end gap-2"
       >
-        <SendHorizonal className="size-4" />
-      </Button>
-    </form>
+        <Label htmlFor="coach-blaze-input" className="sr-only">
+          Message Coach Blaze
+        </Label>
+        <textarea
+          ref={textareaRef}
+          id="coach-blaze-input"
+          name="message"
+          rows={1}
+          value={message}
+          disabled={isGenerating}
+          enterKeyHint="send"
+          placeholder={
+            isGenerating
+              ? "Coach Blaze is responding..."
+              : "Ask about form, reps, or routines..."
+          }
+          onChange={(e) => {
+            setMessage(e.target.value);
+            adjustHeight();
+          }}
+          onKeyDown={handleKeyDown}
+          className="flex-1 min-h-10 max-h-28 resize-none rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+        />
+        <Button
+          type="submit"
+          size="icon"
+          disabled={!canSubmit}
+          className="size-10 rounded-xl bg-primary hover:bg-primary/90 shrink-0"
+          aria-label="Send message"
+        >
+          {isGenerating ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <SendHorizonal className="size-4" />
+          )}
+        </Button>
+      </form>
+      <p className="mt-1.5 text-[11px] text-muted-foreground px-1">
+        Press Enter to send · Shift+Enter for new line
+      </p>
+    </div>
   );
 };
 

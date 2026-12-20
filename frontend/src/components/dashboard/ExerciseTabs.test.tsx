@@ -75,4 +75,21 @@ describe("ExerciseTabs (UI-09)", () => {
       expect(onExerciseSelect).toHaveBeenCalledWith("pushups");
     });
   });
+
+  it("renders Squats pill and calls onExerciseSelect with 'squats'", async () => {
+    const onExerciseSelect = vi.fn();
+    render(
+      <ExerciseTabs
+        selectedExercise="pushups"
+        onExerciseSelect={onExerciseSelect}
+      />
+    );
+    const squatsTab = screen.getByText(/squats/i);
+    expect(squatsTab).toBeTruthy();
+    fireEvent.click(squatsTab);
+
+    await waitFor(() => {
+      expect(onExerciseSelect).toHaveBeenCalledWith("squats");
+    });
+  });
 });

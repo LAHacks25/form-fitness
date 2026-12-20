@@ -7,11 +7,13 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from pymongo.mongo_client import MongoClient
 from pydantic import ValidationError
+from werkzeug.exceptions import HTTPException
 
 from .blueprints.auth import auth_bp
 from .blueprints.main import main_bp
+from .blueprints.pose_ws import register_pose_ws
 from .blueprints.workout import workout_bp
-from .extensions import bcrypt, login_manager
+from .extensions import bcrypt, login_manager, sock
 from .models.user import User
 from .repositories.user_repository import UserRepository
 from .repositories.workout_repository import WorkoutRepository
@@ -35,26 +37,32 @@ def create_app():
     from pose_estimation.exercises.pushups import Pushups
     from pose_estimation.exercises.legraise import LegRaise
     from pose_estimation.exercises.shoulderpress import ShoulderPress
+    from pose_estimation.exercises.squats import Squats
 
-    # Phase 5: expose movenet_module so pose_ws.py can build per-connection
-    # Perciever instances via current_app.movenet_module (Pitfall 2 — shared
-    # Perceiver removed; each WS connection instantiates its own Perciever).
+    # Expose movenet_module so pose_ws.py can build per-connection
+    # Perciever instances via current_app.movenet_module.
     app.movenet_module = movenet_module
     app.exercise_map = {
         'pushups': Pushups,
         'legraise': LegRaise,
         'shoulderpress': ShoulderPress,
+        'squats': Squats,
     }
 
     # --- Mongo ------------------------------------------------------------
     # Conditional TLS: Atlas URIs (mongodb+srv://) require TLS; local mongo:7.0
     # (mongodb://) does not present a certificate and will reject a TLS handshake.
-    mongo_uri = app.config.get('MONGO_URI', '')
+    mongo_uri = app.config.get('MONGO_URI') or ''
     _use_tls = mongo_uri.startswith('mongodb+srv://')
     if _use_tls:
-        client = MongoClient(mongo_uri, tls=True, tlsCAFile=certifi.where())
+        client = MongoClient(
+            mongo_uri,
+            tls=True,
+            tlsCAFile=certifi.where(),
+            serverSelectionTimeoutMS=5000,
+        )
     else:
-        client = MongoClient(mongo_uri)
+        client = MongoClient(mongo_uri, serverSelectionTimeoutMS=5000)
 
     try:
         client.admin.command('ping')
@@ -78,14 +86,15 @@ def create_app():
     login_manager.init_app(app)
     app.bcrypt = bcrypt
 
-    # Phase 5: flask-sock initialization (T-05-03 — 8 MB DoS cap, Pitfall 3)
-    from .extensions import sock  # noqa: PLC0415 (local import for clarity)
+    # Phase 5: flask-sock initialization (8 MB DoS cap + 20s ping keepalive)
+    app.config['SOCK_SERVER_OPTIONS'] = {
+        'max_message_size': 8 * 1024 * 1024,
+        'ping_interval': 20,
+    }
     sock.init_app(app)
-    app.config['SOCK_SERVER_OPTIONS'] = {'max_message_size': 8 * 1024 * 1024}
 
     # SEC-07 — API-only unauthorized handler. Return JSON 401 instead of the
-    # Flask-Login default 302 redirect; a 302 would silently kill MJPEG/SSE
-    # streams (the browser follows the redirect mid-stream and gets HTML).
+    # Flask-Login default 302 redirect.
     @login_manager.unauthorized_handler
     def _unauthorized():
         return jsonify(error='Authentication required'), 401
@@ -95,27 +104,27 @@ def create_app():
         return User.get_by_id(user_id, user_col)
 
     # SEC-01 — origin allowlist from CORS_ORIGINS env (comma-separated).
-    # Default to the Vite dev server origin. Phase 3 may disable this entirely
-    # behind a same-origin nginx reverse proxy.
     _cors_raw = os.getenv('CORS_ORIGINS', 'http://localhost:5173')
     _cors_origins = [o.strip() for o in _cors_raw.split(',') if o.strip()]
+    app.config['CORS_ORIGINS'] = _cors_origins
     CORS(app, origins=_cors_origins, supports_credentials=True)
 
     # --- Pydantic ValidationError -> 422 (REF-06) -------------------------
     @app.errorhandler(ValidationError)
     def _handle_pydantic(exc):
         # include_context=False strips raw ValueError objects from ctx — they
-        # are not JSON-serializable. The user-facing `msg` and `loc` fields
-        # remain, which is what callers need.
+        # are not JSON-serializable.
         return jsonify({'errors': exc.errors(include_url=False, include_context=False)}), 422
+
+    # --- HTTPException -> JSON (400, 404, 405, etc.) ----------------------
+    @app.errorhandler(HTTPException)
+    def _handle_http_exception(exc):
+        return jsonify({'error': exc.description}), exc.code
 
     # --- Blueprints -------------------------------------------------------
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(workout_bp)
-    # Phase 5: import pose_ws to trigger @sock.route('/api/pose') registration.
-    # flask-sock routes attach to the Sock singleton directly — they do NOT
-    # appear in app.url_map. Importing the module is sufficient to register.
-    from .blueprints import pose_ws  # noqa: F401, PLC0415
+    register_pose_ws(app, sock)
 
     return app

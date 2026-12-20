@@ -1,166 +1,355 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { VideoOff, WifiOff } from "lucide-react";
+import {
+  Camera,
+  Cpu,
+  Loader2,
+  Server,
+  Square,
+  VideoOff,
+  Volume2,
+  VolumeX,
+  WifiOff,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GradeBadge } from "@/components/dashboard/GradeBadge";
+import { playRepCue } from "@/lib/pose/audioCues";
+import {
+  createExerciseEvaluator,
+  type ExerciseEvaluator,
+} from "@/lib/pose/evaluators";
+import {
+  detectVideoFrame,
+  initPoseLandmarker,
+  isPoseLandmarkerReady,
+} from "@/lib/pose/mediapipeEngine";
+import { drawPoseOverlay } from "@/lib/pose/skeletonDrawer";
+import {
+  getExerciseConfig,
+  type ExerciseId,
+  type FormGrade,
+  type PoseEngineMode,
+} from "@/lib/pose/types";
 import { cn } from "@/lib/utils";
 
 /**
- * VideoCard — Phase 5 rewrite: browser getUserMedia + canvas encode + WS + padding-aware skeleton overlay.
+ * VideoCard — Dual-engine live pose coaching monitor.
  *
- * State machine (6 states):
- *   idle        → requesting  (user clicks "Start Camera"; getUserMedia prompt appears)
- *   requesting  → streaming   (camera granted + WS open + first frame rendered)
- *   requesting  → camera-denied (NotAllowedError / PermissionDeniedError)
- *   requesting  → error       (NotFoundError / NotReadableError / device error)
- *   streaming   → idle        (user clicks "Stop")
- *   streaming   → reconnecting (mid-workout WS drop; auto-reconnect with backoff)
- *   reconnecting → streaming  (reconnect succeeds)
- *   reconnecting → error      (backoff exhausted — 5 attempts)
- *   camera-denied → requesting (user clicks "Retry")
- *   error       → requesting  (user clicks "Retry")
+ * Supports two engines seamlessly:
+ *   1. "local" (default): 30–60 FPS on-device MediaPipe PoseLandmarker (WebGL/CPU)
+ *      running directly in the browser via requestAnimationFrame. Zero backend required.
+ *   2. "server": Backend WebSocket /api/pose binary JPEG framing (8-byte LE frame-id
+ *      header, quality 0.6, MAX_IN_FLIGHT=2 backpressure, padding-aware skeleton).
  *
- * UI-16: card body is solid bg-zinc-800; ONLY the overlay grade badge uses backdrop-blur (glassmorphism).
- * D-07: camera-denied shows inline state — NO toast.
- * D-10: 384px ideal width, JPEG quality 0.6, 8-byte LE frame-id header, MAX_IN_FLIGHT=2 drop-oldest.
- * D-11: skeleton overlay undoes MoveNet 192-square padding (padX/padY correction).
- * T-05-06: no backend error messages/stack traces/WS close codes surfaced in UI.
- * T-05-07: MAX_IN_FLIGHT=2 backpressure — client never floods the WS buffer.
- * T-05-08: WS URL derived from location.protocol/location.host (same-origin).
+ * UI-16: card surface is solid bg-card (no backdrop-blur on top-level card);
+ *        only floating HUD overlays inside the video frame use backdrop-blur.
+ * D-07:  camera-denied renders inline state with Retry button — NO toast.
+ * T-05-06: no raw backend error messages/stack traces/WS close codes surfaced in UI.
+ * T-05-08: WS URL derived from location.protocol / location.host (same-origin).
  */
 
 type VideoState =
   | "idle"
-  | "requesting"     // getUserMedia prompt is showing
-  | "streaming"      // <video> + <canvas> overlay
-  | "reconnecting"   // mid-workout WS drop, backoff in progress
-  | "camera-denied"  // NotAllowedError / PermissionDeniedError (D-07)
-  | "error";         // device error or backoff exhausted
+  | "requesting"    // getUserMedia prompt showing
+  | "streaming"     // <video> + glowing <canvas> overlay + studio HUD
+  | "reconnecting"  // server WS drop, exponential backoff in progress
+  | "camera-denied" // NotAllowedError / PermissionDeniedError (D-07)
+  | "error";        // camera device error, model load failure, or WS exhausted
+
+type ErrorKind = "camera" | "server" | "model";
+
+export interface VideoMetricsPayload {
+  grade: FormGrade | string;
+  reps: number;
+  goodReps: number;
+  keypoints: number[][];
+  feedback?: string;
+  primaryAngle?: number;
+  fps?: number;
+  engine?: PoseEngineMode;
+}
 
 interface VideoCardProps {
-  /** Whether an exercise is selected and streaming should be available. */
+  /** Whether an exercise is selected and camera coaching can be started. */
   active: boolean;
-  /** The selected exercise name to send in WS connect message. */
-  exerciseName?: string;
-  /** Called each time the server returns a metrics frame during streaming. */
-  onMetrics?: (metrics: {
-    grade: string;
-    reps: number;
-    goodReps: number;
-    keypoints: number[][];
-  }) => void;
+  /** Selected exercise identifier ("pushups" | "legraise" | "shoulderpress" | "squats"). */
+  exerciseName?: ExerciseId | string;
+  /** Pose inference engine ("local" on-device MediaPipe default, or "server" WS). */
+  engineMode?: PoseEngineMode;
+  /** Whether audio rep chimes are enabled (controlled when paired with onToggleSound). */
+  soundEnabled?: boolean;
+  /** Optional handler to toggle audio chimes from the in-video HUD. */
+  onToggleSound?: () => void;
+  /** Optional handler to switch engines (e.g. fallback to local when server fails). */
+  onEngineChange?: (engine: PoseEngineMode) => void;
+  /** Optional counter that resets the local pose evaluator & rep counters when incremented. */
+  resetSignal?: number;
+  /** Called on each evaluated pose frame with live telemetry. */
+  onMetrics?: (metrics: VideoMetricsPayload) => void;
   /**
-   * Called when the WS connection opens (true) or closes/drops (false).
-   * Used by dashboard to feed the correct `connected` flag into
-   * useWorkoutSession so D-06 cumulative rep accounting fires correctly.
+   * Called when the coaching stream starts/connects (true) or stops/drops (false).
+   * Feeds useWorkoutSession so cumulative rep accounting tracks boundaries cleanly.
    */
   onConnectionChange?: (connected: boolean) => void;
 }
 
-// D-10: capture defaults
+// Server WS capture defaults (D-10)
+const WS_OPEN = 1; // RFC 6455 WebSocket.OPEN
 const MAX_IN_FLIGHT = 2;
 const JPEG_QUALITY = 0.6;
-
-// D-06: backoff sequence — 5 attempts
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000];
 
-// Camera permission error sets
 const PERMISSION_ERRORS = new Set(["NotAllowedError", "PermissionDeniedError"]);
 const DEVICE_ERRORS = new Set([
   "NotFoundError",
   "NotReadableError",
   "DevicesNotFoundError",
+  "OverconstrainedError",
 ]);
 
-// COCO-17 skeleton edges (MoveNet keypoint order)
-const EDGES = [
-  [0, 1], [0, 2], [1, 3], [2, 4], [0, 5], [0, 6],
-  [5, 7], [7, 9], [6, 8], [8, 10], [5, 6], [5, 11],
-  [6, 12], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
-];
+const VALID_EXERCISES = new Set<ExerciseId>([
+  "pushups",
+  "legraise",
+  "shoulderpress",
+  "squats",
+]);
 
-/**
- * drawSkeleton — padding-aware skeleton overlay (D-11).
- * MoveNet uses resize_with_pad to 192×192. Keypoints are normalized to the padded square.
- * This function undoes the padding to land back in capture-pixel space.
- *
- * Source: spike 001 index.html drawSkeleton() — exact implementation.
- */
-function drawSkeleton(kp: number[][], canvas: HTMLCanvasElement): void {
-  const W = canvas.width;
-  const H = canvas.height;
-  const side = Math.max(W, H);
-  const padX = (side - W) / 2;
-  const padY = (side - H) / 2;
-  const px = (i: number) => kp[i][1] * side - padX;
-  const py = (i: number) => kp[i][0] * side - padY;
-
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  ctx.clearRect(0, 0, W, H);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "#22c55e"; // green-500
-  ctx.fillStyle = "#f59e0b";   // amber-500
-
-  for (const [a, b] of EDGES) {
-    if (kp[a][2] < 0.3 || kp[b][2] < 0.3) continue;
-    ctx.beginPath();
-    ctx.moveTo(px(a), py(a));
-    ctx.lineTo(px(b), py(b));
-    ctx.stroke();
+function resolveExerciseId(name: string): ExerciseId {
+  if (VALID_EXERCISES.has(name as ExerciseId)) {
+    return name as ExerciseId;
   }
+  return "pushups";
+}
 
-  for (let i = 0; i < 17; i++) {
-    if (kp[i][2] < 0.3) continue;
-    ctx.beginPath();
-    ctx.arc(px(i), py(i), 4, 0, Math.PI * 2);
-    ctx.fill();
+function normalizeGrade(raw: string | undefined): FormGrade {
+  const upper = (raw ?? "").trim().toUpperCase();
+  if (upper === "GOOD" || upper === "BAD" || upper === "READY") {
+    return upper;
+  }
+  return "";
+}
+
+function safePlayVideo(video: HTMLVideoElement): void {
+  try {
+    const playPromise = video.play?.();
+    if (playPromise && typeof playPromise.catch === "function") {
+      void playPromise.catch(() => {});
+    }
+  } catch {
+    // Ignore autoplay / jsdom NotImplemented errors
+  }
+}
+
+function syncOverlayCanvasSize(
+  overlay: HTMLCanvasElement,
+  video: HTMLVideoElement
+): void {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = overlay.getBoundingClientRect();
+  const targetW =
+    rect.width > 0 ? Math.round(rect.width * dpr) : video.videoWidth || 640;
+  const targetH =
+    rect.height > 0 ? Math.round(rect.height * dpr) : video.videoHeight || 480;
+
+  if (targetW > 0 && targetH > 0) {
+    if (overlay.width !== targetW || overlay.height !== targetH) {
+      overlay.width = targetW;
+      overlay.height = targetH;
+    }
   }
 }
 
 export function VideoCard({
   active,
   exerciseName = "",
+  engineMode = "local",
+  soundEnabled,
+  onToggleSound,
+  onEngineChange,
+  resetSignal = 0,
   onMetrics,
   onConnectionChange,
 }: VideoCardProps) {
   const [videoState, setVideoState] = useState<VideoState>("idle");
-  const [currentGrade, setCurrentGrade] = useState<string>("");
+  const [errorKind, setErrorKind] = useState<ErrorKind>("camera");
+  const [currentGrade, setCurrentGrade] = useState<FormGrade>("");
+  const [liveFeedback, setLiveFeedback] = useState<string>("");
+  const [liveFps, setLiveFps] = useState<number>(0);
+  const [modelLoading, setModelLoading] = useState<boolean>(false);
+  const [reconnectAttempt, setReconnectAttempt] = useState<number>(0);
+  const [internalSoundEnabled, setInternalSoundEnabled] = useState<boolean>(true);
 
-  // Refs for imperative WS/DOM/backpressure state
+  const isSoundOn = soundEnabled ?? internalSoundEnabled;
+  const handleSoundToggle = useCallback(() => {
+    if (onToggleSound) {
+      onToggleSound();
+    } else {
+      setInternalSoundEnabled((prev) => !prev);
+    }
+  }, [onToggleSound]);
+
+  // DOM & stream refs
   const videoRef = useRef<HTMLVideoElement>(null);
-  const capCanvasRef = useRef<HTMLCanvasElement>(null);   // off-screen capture canvas
-  const overlayRef = useRef<HTMLCanvasElement>(null);     // visible skeleton canvas
-  const wsRef = useRef<WebSocket | null>(null);
+  const capCanvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+
+  // Server WS refs
+  const wsRef = useRef<WebSocket | null>(null);
   const inFlightRef = useRef(0);
   const nextFrameIdRef = useRef(1);
   const reconnectAttemptRef = useRef(0);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const captureTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  // WR-03: keep a ref to the current exercise name so reconnect closures always
-  // use the latest value without re-creating connectWS on every prop change.
-  const exerciseRef = useRef(exerciseName);
-  useEffect(() => { exerciseRef.current = exerciseName; }, [exerciseName]);
 
-  const stopStream = useCallback(() => {
-    if (captureTimerRef.current) {
-      clearInterval(captureTimerRef.current);
-      captureTimerRef.current = null;
+  // Local MediaPipe RAF refs
+  const rafIdRef = useRef<number | null>(null);
+  const evaluatorRef = useRef<ExerciseEvaluator | null>(null);
+  const sessionTokenRef = useRef(0);
+  const isConnectedRef = useRef(false);
+
+  // Rep audio cue + HUD throttling refs
+  const prevRepsRef = useRef(0);
+  const prevGoodRepsRef = useRef(0);
+  const lastGradeRef = useRef<FormGrade>("");
+  const lastFeedbackRef = useRef<string>("");
+  const fpsWindowStartRef = useRef<number>(0);
+  const fpsFrameCountRef = useRef<number>(0);
+  const currentFpsRef = useRef<number>(0);
+
+  // Latest prop refs (prevents stale closures in RAF & WS callbacks)
+  const exerciseRef = useRef(exerciseName);
+  const engineRef = useRef<PoseEngineMode>(engineMode);
+  const soundEnabledRef = useRef(isSoundOn);
+  const onMetricsRef = useRef(onMetrics);
+  const onConnectionChangeRef = useRef(onConnectionChange);
+  const videoStateRef = useRef<VideoState>(videoState);
+
+  useEffect(() => {
+    soundEnabledRef.current = isSoundOn;
+  }, [isSoundOn]);
+
+  useEffect(() => {
+    onMetricsRef.current = onMetrics;
+  }, [onMetrics]);
+
+  useEffect(() => {
+    onConnectionChangeRef.current = onConnectionChange;
+  }, [onConnectionChange]);
+
+  useEffect(() => {
+    videoStateRef.current = videoState;
+  }, [videoState]);
+
+  const emitConnectionChange = useCallback((connected: boolean) => {
+    if (isConnectedRef.current === connected) return;
+    isConnectedRef.current = connected;
+    onConnectionChangeRef.current?.(connected);
+  }, []);
+
+  const triggerRepAudioIfIncremented = useCallback(
+    (reps: number, goodReps: number) => {
+      if (reps > prevRepsRef.current) {
+        const isGood = goodReps > prevGoodRepsRef.current;
+        if (soundEnabledRef.current) {
+          playRepCue(isGood);
+        }
+      }
+      prevRepsRef.current = reps;
+      prevGoodRepsRef.current = goodReps;
+    },
+    []
+  );
+
+  const recordFrameForFps = useCallback((now: number) => {
+    if (fpsWindowStartRef.current === 0) {
+      fpsWindowStartRef.current = now;
+      fpsFrameCountRef.current = 0;
     }
-    if (wsRef.current) {
-      wsRef.current.onclose = null; // prevent reconnect on intentional close
-      wsRef.current.close();
-      wsRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
+    fpsFrameCountRef.current += 1;
+    const elapsed = now - fpsWindowStartRef.current;
+    if (elapsed >= 500) {
+      const fps = Math.round((fpsFrameCountRef.current * 1000) / elapsed);
+      currentFpsRef.current = fps;
+      setLiveFps(fps);
+      fpsWindowStartRef.current = now;
+      fpsFrameCountRef.current = 0;
     }
   }, []);
 
+  const clearOverlay = useCallback(() => {
+    const overlay = overlayRef.current;
+    if (!overlay) return;
+    const ctx = overlay.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+    }
+  }, []);
+
+  const stopEngineOnly = useCallback(() => {
+    sessionTokenRef.current += 1;
+
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    if (captureTimerRef.current !== null) {
+      clearInterval(captureTimerRef.current);
+      captureTimerRef.current = null;
+    }
+    if (reconnectTimerRef.current !== null) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    if (wsRef.current) {
+      wsRef.current.onclose = null;
+      wsRef.current.onerror = null;
+      wsRef.current.onmessage = null;
+      wsRef.current.onopen = null;
+      wsRef.current.close();
+      wsRef.current = null;
+    }
+
+    evaluatorRef.current = null;
+    inFlightRef.current = 0;
+    reconnectAttemptRef.current = 0;
+    setReconnectAttempt(0);
+    setModelLoading(false);
+    setLiveFps(0);
+    currentFpsRef.current = 0;
+    fpsWindowStartRef.current = 0;
+    fpsFrameCountRef.current = 0;
+    prevRepsRef.current = 0;
+    prevGoodRepsRef.current = 0;
+    clearOverlay();
+  }, [clearOverlay]);
+
+  const stopStream = useCallback(
+    (notifyDisconnect = false) => {
+      stopEngineOnly();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+      if (notifyDisconnect) {
+        emitConnectionChange(false);
+      }
+    },
+    [stopEngineOnly, emitConnectionChange]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Server Mode: binary JPEG encode + WebSocket /api/pose
+  // ---------------------------------------------------------------------------
   const captureAndSend = useCallback(
     (ws: WebSocket, video: HTMLVideoElement, cap: HTMLCanvasElement) => {
-      if (ws.readyState !== WebSocket.OPEN || inFlightRef.current >= MAX_IN_FLIGHT) {
+      if (
+        ws.readyState !== WS_OPEN ||
+        inFlightRef.current >= MAX_IN_FLIGHT
+      ) {
         return;
       }
       const ctx = cap.getContext("2d");
@@ -168,8 +357,9 @@ export function VideoCard({
       ctx.drawImage(video, 0, 0, cap.width, cap.height);
       cap.toBlob(
         (blob) => {
-          if (!blob || ws.readyState !== WebSocket.OPEN) return;
-          blob.arrayBuffer().then((buf) => {
+          if (!blob || ws.readyState !== WS_OPEN) return;
+          void blob.arrayBuffer().then((buf) => {
+            if (ws.readyState !== WS_OPEN) return;
             const out = new Uint8Array(8 + buf.byteLength);
             new DataView(out.buffer).setBigUint64(
               0,
@@ -182,24 +372,25 @@ export function VideoCard({
           });
         },
         "image/jpeg",
-        JPEG_QUALITY // D-10: quality 0.6
+        JPEG_QUALITY
       );
     },
     []
   );
 
   const connectWS = useCallback(
-    () => {
+    (token: number) => {
+      if (sessionTokenRef.current !== token) return;
+
       const attempt = reconnectAttemptRef.current;
       if (attempt >= BACKOFF_MS.length) {
+        setErrorKind("server");
         setVideoState("error");
+        emitConnectionChange(false);
         return;
       }
 
-      // WR-03: read exercise name from ref so reconnect closures always see the
-      // current exercise even if the prop changed while a reconnect was pending.
-      const exName = exerciseRef.current;
-
+      const exName = resolveExerciseId(exerciseRef.current);
       // T-05-08: derive WS URL from location (same-origin)
       const wsUrl = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/pose`;
       const ws = new WebSocket(wsUrl);
@@ -207,17 +398,22 @@ export function VideoCard({
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (sessionTokenRef.current !== token || wsRef.current !== ws) {
+          ws.close();
+          return;
+        }
         ws.send(JSON.stringify({ exercise: exName }));
         reconnectAttemptRef.current = 0;
-        // CR-03: reset backpressure counter at connection start so stranded
-        // in-flight counts from a prior dropped connection don't stall this one.
+        setReconnectAttempt(0);
         inFlightRef.current = 0;
-        // CR-02: signal new connection boundary to dashboard → useWorkoutSession
-        onConnectionChange?.(true);
+        prevRepsRef.current = 0;
+        prevGoodRepsRef.current = 0;
+        emitConnectionChange(true);
         setVideoState("streaming");
       };
 
       ws.onmessage = (ev) => {
+        if (sessionTokenRef.current !== token || wsRef.current !== ws) return;
         try {
           const d = JSON.parse(ev.data as string) as {
             frame_id?: number;
@@ -225,29 +421,65 @@ export function VideoCard({
             grade?: string;
             reps?: number;
             good_reps?: number;
+            feedback?: string;
             keypoints?: number[][];
           };
           inFlightRef.current = Math.max(0, inFlightRef.current - 1);
           if (d.error) return;
 
-          // WR-01: cumulative rep accumulation is the hook's responsibility.
-          // VideoCard forwards raw serverReps; useWorkoutSession owns the total.
+          recordFrameForFps(performance.now());
+
           const serverReps = d.reps ?? 0;
-          const grade = d.grade ?? "";
           const goodReps = d.good_reps ?? 0;
+          const grade = normalizeGrade(d.grade);
           const keypoints = d.keypoints ?? [];
+          const feedback =
+            d.feedback ||
+            (grade === "GOOD"
+              ? "Solid form — keep the rhythm steady!"
+              : grade === "BAD"
+                ? "Adjust alignment — check the form checklist below"
+                : getExerciseConfig(resolveExerciseId(exerciseRef.current))
+                    .shortCue);
 
-          setCurrentGrade(grade);
+          triggerRepAudioIfIncremented(serverReps, goodReps);
 
-          if (overlayRef.current && keypoints.length > 0) {
-            drawSkeleton(keypoints, overlayRef.current);
+          if (grade !== lastGradeRef.current) {
+            lastGradeRef.current = grade;
+            setCurrentGrade(grade);
+          }
+          if (feedback !== lastFeedbackRef.current) {
+            lastFeedbackRef.current = feedback;
+            setLiveFeedback(feedback);
           }
 
-          onMetrics?.({
+          const overlay = overlayRef.current;
+          const video = videoRef.current;
+          if (overlay && video) {
+            syncOverlayCanvasSize(overlay, video);
+            const ctx = overlay.getContext("2d");
+            if (ctx) {
+              drawPoseOverlay(ctx, keypoints, {
+                videoWidth: video.videoWidth || capCanvasRef.current?.width || 384,
+                videoHeight:
+                  video.videoHeight || capCanvasRef.current?.height || 288,
+                canvasWidth: overlay.width,
+                canvasHeight: overlay.height,
+                grade,
+                isPaddedSquare: true,
+                mirrored: true,
+              });
+            }
+          }
+
+          onMetricsRef.current?.({
             grade,
             reps: serverReps,
             goodReps,
             keypoints,
+            feedback,
+            fps: currentFpsRef.current,
+            engine: "server",
           });
         } catch (err) {
           console.error("VideoCard: WS message parse error:", err);
@@ -255,121 +487,247 @@ export function VideoCard({
       };
 
       ws.onclose = () => {
-        // stopStream sets ws.onclose = null before closing; if this fires with
-        // wsRef still pointing at this ws instance it's an unintentional drop.
-        if (wsRef.current !== ws) return;
-        // CR-02: signal disconnect BEFORE scheduling reconnect so the hook can
-        // observe the connection-false → connection-true boundary on reconnect.
-        onConnectionChange?.(false);
+        if (sessionTokenRef.current !== token || wsRef.current !== ws) return;
+        emitConnectionChange(false);
+
         const nextAttempt = reconnectAttemptRef.current + 1;
         reconnectAttemptRef.current = nextAttempt;
+        setReconnectAttempt(nextAttempt);
+
         if (nextAttempt <= BACKOFF_MS.length) {
           setVideoState("reconnecting");
           const delay = BACKOFF_MS[nextAttempt - 1] ?? 8000;
-          // WR-03: connectWS reads exerciseRef.current at call time — no stale
-          // closure on the exercise name across reconnects.
-          setTimeout(() => connectWS(), delay);
+          if (reconnectTimerRef.current !== null) {
+            clearTimeout(reconnectTimerRef.current);
+          }
+          reconnectTimerRef.current = setTimeout(() => {
+            reconnectTimerRef.current = null;
+            connectWS(token);
+          }, delay);
         } else {
+          setErrorKind("server");
           setVideoState("error");
         }
       };
 
       ws.onerror = () => {
-        // T-05-06: no error details surfaced in UI; console.error is OK
+        // T-05-06: keep technical details out of UI
         console.error("VideoCard: WebSocket error");
       };
     },
-    // WR-04: exerciseName is now read via exerciseRef (not captured in closure),
-    // so it is NOT a dep here. onConnectionChange and onMetrics are stable
-    // callbacks from dashboard (useCallback). captureAndSend is not called here.
-    [onConnectionChange, onMetrics]
+    [emitConnectionChange, recordFrameForFps, triggerRepAudioIfIncremented]
   );
 
+  const startServerEngine = useCallback(
+    (token: number) => {
+      nextFrameIdRef.current = 1;
+      inFlightRef.current = 0;
+      reconnectAttemptRef.current = 0;
+      setReconnectAttempt(0);
+      connectWS(token);
+
+      captureTimerRef.current = setInterval(() => {
+        if (sessionTokenRef.current !== token) return;
+        const ws = wsRef.current;
+        const video = videoRef.current;
+        const cap = capCanvasRef.current;
+        if (!ws || !video || !cap) return;
+
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (vw && vh && (cap.width !== vw || cap.height !== vh)) {
+          cap.width = vw;
+          cap.height = vh;
+        }
+        captureAndSend(ws, video, cap);
+      }, 1000 / 24);
+    },
+    [connectWS, captureAndSend]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Local Mode: 30–60 FPS on-device MediaPipe PoseLandmarker RAF loop
+  // ---------------------------------------------------------------------------
+  const startLocalEngine = useCallback(
+    async (token: number) => {
+      const exId = resolveExerciseId(exerciseRef.current);
+      evaluatorRef.current = createExerciseEvaluator(exId);
+      prevRepsRef.current = 0;
+      prevGoodRepsRef.current = 0;
+      lastGradeRef.current = "READY";
+      const initialCue = getExerciseConfig(exId).shortCue;
+      lastFeedbackRef.current = initialCue;
+      setCurrentGrade("READY");
+      setLiveFeedback(initialCue);
+
+      // Show live camera feed immediately while model warms up
+      setVideoState("streaming");
+      emitConnectionChange(true);
+
+      if (!isPoseLandmarkerReady()) {
+        setModelLoading(true);
+        try {
+          await initPoseLandmarker();
+        } catch (err) {
+          console.error("VideoCard: failed to load on-device AI model:", err);
+          if (sessionTokenRef.current !== token) return;
+          setModelLoading(false);
+          setErrorKind("model");
+          setVideoState("error");
+          emitConnectionChange(false);
+          return;
+        }
+        if (sessionTokenRef.current !== token) return;
+        setModelLoading(false);
+      }
+
+      const loop = () => {
+        if (sessionTokenRef.current !== token) return;
+        rafIdRef.current = requestAnimationFrame(loop);
+
+        const video = videoRef.current;
+        const overlay = overlayRef.current;
+        if (!video || !overlay || video.readyState < 2) return;
+
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (!vw || !vh) return;
+
+        syncOverlayCanvasSize(overlay, video);
+        const ctx = overlay.getContext("2d");
+        if (!ctx) return;
+
+        const now = performance.now();
+        const keypoints = detectVideoFrame(video, now);
+        recordFrameForFps(now);
+
+        if (!keypoints) {
+          ctx.clearRect(0, 0, overlay.width, overlay.height);
+          const cue = "Step into frame so your full body is visible";
+          if (lastFeedbackRef.current !== cue) {
+            lastFeedbackRef.current = cue;
+            setLiveFeedback(cue);
+          }
+          return;
+        }
+
+        if (!evaluatorRef.current) {
+          evaluatorRef.current = createExerciseEvaluator(
+            resolveExerciseId(exerciseRef.current)
+          );
+        }
+
+        const evalResult = evaluatorRef.current.process(keypoints, vw, vh);
+        drawPoseOverlay(ctx, evalResult.keypoints, {
+          videoWidth: vw,
+          videoHeight: vh,
+          canvasWidth: overlay.width,
+          canvasHeight: overlay.height,
+          grade: evalResult.grade,
+          isPaddedSquare: false,
+          mirrored: true,
+          primaryAngle: evalResult.primaryAngle,
+        });
+
+        triggerRepAudioIfIncremented(evalResult.reps, evalResult.goodReps);
+
+        if (evalResult.grade !== lastGradeRef.current) {
+          lastGradeRef.current = evalResult.grade;
+          setCurrentGrade(evalResult.grade);
+        }
+        if (evalResult.feedback && evalResult.feedback !== lastFeedbackRef.current) {
+          lastFeedbackRef.current = evalResult.feedback;
+          setLiveFeedback(evalResult.feedback);
+        }
+
+        onMetricsRef.current?.({
+          grade: evalResult.grade,
+          reps: evalResult.reps,
+          goodReps: evalResult.goodReps,
+          keypoints: evalResult.keypoints,
+          feedback: evalResult.feedback,
+          primaryAngle: evalResult.primaryAngle,
+          fps: currentFpsRef.current,
+          engine: "local",
+        });
+      };
+
+      rafIdRef.current = requestAnimationFrame(loop);
+    },
+    [emitConnectionChange, recordFrameForFps, triggerRepAudioIfIncremented]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Lifecycle handlers (Start / Stop / Retry)
+  // ---------------------------------------------------------------------------
   const handleStart = useCallback(async () => {
+    stopStream(false);
+    const token = sessionTokenRef.current;
     setVideoState("requesting");
-    inFlightRef.current = 0;
-    nextFrameIdRef.current = 1;
-    reconnectAttemptRef.current = 0;
+    setCurrentGrade("");
+    setLiveFeedback("");
+
+    const mode = engineRef.current;
+    const videoConstraints: MediaTrackConstraints =
+      mode === "local"
+        ? { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }
+        : { width: { ideal: 384 }, facingMode: "user" };
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 384 } }, // D-10: 384px ideal width
+        video: videoConstraints,
         audio: false,
       });
+
+      // Guard against unmount or stop while getUserMedia prompt was open
+      if (sessionTokenRef.current !== token) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
       streamRef.current = stream;
 
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
-        // Size the capture canvas to match actual video dimensions
-        const cap = capCanvasRef.current;
-        if (cap && videoRef.current.videoWidth) {
-          cap.width = videoRef.current.videoWidth;
-          cap.height = videoRef.current.videoHeight;
-          if (overlayRef.current) {
-            overlayRef.current.width = cap.width;
-            overlayRef.current.height = cap.height;
-          }
-        }
+        safePlayVideo(videoRef.current);
       }
 
-      // Open WS connection — sends exercise name on open (read via exerciseRef)
-      connectWS();
-
-      // Start capture loop at ~24fps
-      captureTimerRef.current = setInterval(() => {
-        if (wsRef.current && videoRef.current && capCanvasRef.current) {
-          // Keep the capture canvas matched to the REAL video dimensions.
-          // A <canvas> defaults to 300x150 (never 0), so the old
-          // `cap.width === 0` guard never fired — frames were captured
-          // squished to 300x150, distorting aspect ratio enough that MoveNet
-          // confidence collapsed below 0.3 (no skeleton, no reps). Resize
-          // whenever the canvas does not match the current video dimensions.
-          const cap = capCanvasRef.current;
-          const vw = videoRef.current.videoWidth;
-          const vh = videoRef.current.videoHeight;
-          if (vw && vh && (cap.width !== vw || cap.height !== vh)) {
-            cap.width = vw;
-            cap.height = vh;
-            if (overlayRef.current) {
-              overlayRef.current.width = vw;
-              overlayRef.current.height = vh;
-            }
-          }
-          captureAndSend(wsRef.current, videoRef.current, cap);
-        }
-      }, 1000 / 24);
+      if (mode === "local") {
+        void startLocalEngine(token);
+      } else {
+        startServerEngine(token);
+      }
     } catch (err) {
-      const errorName = (err as { name?: string }).name ?? "";
+      if (sessionTokenRef.current !== token) return;
+      const errorName = (err as { name?: string })?.name ?? "";
       console.error("VideoCard: getUserMedia error:", err);
       if (PERMISSION_ERRORS.has(errorName)) {
         setVideoState("camera-denied");
       } else if (DEVICE_ERRORS.has(errorName)) {
+        setErrorKind("camera");
         setVideoState("error");
       } else {
+        setErrorKind("camera");
         setVideoState("error");
       }
     }
-  // WR-03: exerciseName removed from deps — accessed via exerciseRef inside connectWS
-  }, [connectWS, captureAndSend]);
+  }, [stopStream, startLocalEngine, startServerEngine]);
 
   const handleStop = useCallback(() => {
-    stopStream();
+    stopStream(true);
     setVideoState("idle");
     setCurrentGrade("");
+    setLiveFeedback("");
+    lastGradeRef.current = "";
+    lastFeedbackRef.current = "";
   }, [stopStream]);
 
   const handleRetry = useCallback(() => {
-    stopStream();
-    handleStart();
+    stopStream(false);
+    void handleStart();
   }, [stopStream, handleStart]);
 
-  // Attach the captured stream to the <video> element once it is mounted.
-  // handleStart acquires the stream while videoState is still "requesting"
-  // (the <video> only renders in streaming/reconnecting, so videoRef is null
-  // at that point). The transition to "streaming" mounts the element here, so
-  // (re)attach the stream and start playback once the element exists — without
-  // this the feed renders black and the capture loop ships empty frames.
+  // Attach MediaStream to <video> whenever streaming/reconnecting mounts the element
   useEffect(() => {
     if (videoState !== "streaming" && videoState !== "reconnecting") return;
     const video = videoRef.current;
@@ -378,63 +736,171 @@ export function VideoCard({
     if (video.srcObject !== stream) {
       video.srcObject = stream;
     }
-    void video.play().catch(() => {});
-    // Size the capture/overlay canvases once the real video dimensions exist.
-    const cap = capCanvasRef.current;
-    if (cap && video.videoWidth) {
-      cap.width = video.videoWidth;
-      cap.height = video.videoHeight;
-      if (overlayRef.current) {
-        overlayRef.current.width = cap.width;
-        overlayRef.current.height = cap.height;
+    safePlayVideo(video);
+  }, [videoState]);
+
+  // Mid-stream exercise switch: seamlessly reset local evaluator or inform server WS
+  useEffect(() => {
+    const prev = exerciseRef.current;
+    exerciseRef.current = exerciseName;
+    if (!exerciseName || prev === exerciseName) return;
+
+    const exId = resolveExerciseId(exerciseName);
+    const cue = getExerciseConfig(exId).shortCue;
+
+    if (
+      videoStateRef.current === "streaming" ||
+      videoStateRef.current === "reconnecting"
+    ) {
+      prevRepsRef.current = 0;
+      prevGoodRepsRef.current = 0;
+      lastGradeRef.current = "READY";
+      lastFeedbackRef.current = cue;
+      setCurrentGrade("READY");
+      setLiveFeedback(cue);
+      clearOverlay();
+
+      if (engineRef.current === "local") {
+        evaluatorRef.current = createExerciseEvaluator(exId);
+      } else if (wsRef.current?.readyState === WS_OPEN) {
+        wsRef.current.send(JSON.stringify({ exercise: exId }));
       }
     }
-  }, [videoState]);
+  }, [exerciseName, clearOverlay]);
+
+  // Mid-stream engine switch: swap processing loop without dropping the webcam stream
+  useEffect(() => {
+    const prevEngine = engineRef.current;
+    engineRef.current = engineMode;
+    if (prevEngine === engineMode) return;
+
+    if (
+      (videoStateRef.current === "streaming" ||
+        videoStateRef.current === "reconnecting") &&
+      streamRef.current
+    ) {
+      stopEngineOnly();
+      emitConnectionChange(false);
+      const token = sessionTokenRef.current;
+      if (engineMode === "local") {
+        void startLocalEngine(token);
+      } else {
+        startServerEngine(token);
+      }
+    }
+  }, [
+    engineMode,
+    stopEngineOnly,
+    emitConnectionChange,
+    startLocalEngine,
+    startServerEngine,
+  ]);
+
+  // External reset signal (e.g. Reset Session button in dashboard)
+  const prevResetSignalRef = useRef(resetSignal);
+  useEffect(() => {
+    if (resetSignal === prevResetSignalRef.current) return;
+    prevResetSignalRef.current = resetSignal;
+    evaluatorRef.current?.reset();
+    prevRepsRef.current = 0;
+    prevGoodRepsRef.current = 0;
+    if (
+      videoStateRef.current === "streaming" &&
+      engineRef.current === "server" &&
+      wsRef.current?.readyState === WS_OPEN &&
+      exerciseRef.current
+    ) {
+      // Re-send exercise selection so backend resets its rep counter too
+      wsRef.current.send(
+        JSON.stringify({ exercise: resolveExerciseId(exerciseRef.current) })
+      );
+    }
+  }, [resetSignal]);
 
   // Stop everything on unmount or when active becomes false
   useEffect(() => {
     if (!active) {
-      stopStream();
+      stopStream(true);
       setVideoState("idle");
       setCurrentGrade("");
+      setLiveFeedback("");
+      lastGradeRef.current = "";
+      lastFeedbackRef.current = "";
     }
     return () => {
-      stopStream();
+      stopStream(true);
     };
   }, [active, stopStream]);
 
-  return (
-    <div className="relative flex flex-col bg-zinc-800 rounded-2xl shadow-lg overflow-hidden">
-      {/* Video area */}
-      <div className="relative aspect-video w-full bg-zinc-900 flex items-center justify-center">
+  const activeExerciseConfig = exerciseName
+    ? getExerciseConfig(resolveExerciseId(exerciseName))
+    : null;
 
-        {/* idle state */}
+  return (
+    <div className="relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
+      {/* Studio video monitor */}
+      <div className="relative flex aspect-video w-full items-center justify-center bg-zinc-950">
+        {/* Idle state */}
         {videoState === "idle" && (
           <div className="flex flex-col items-center gap-4 p-6 text-center">
-            <p className="text-sm text-muted-foreground max-w-xs">
-              Pick an exercise and press Start Camera to begin form coaching.
-            </p>
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
+              <Camera className="h-7 w-7" aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-foreground">
+                {activeExerciseConfig
+                  ? `Ready for ${activeExerciseConfig.label}`
+                  : "Live Form Coaching Studio"}
+              </p>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                Pick an exercise and press Start Camera to begin form coaching.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-1">
+                {engineMode === "local" ? (
+                  <>
+                    <Cpu className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    <span>On-Device MediaPipe AI · Private &amp; Instant</span>
+                  </>
+                ) : (
+                  <>
+                    <Server className="h-3 w-3 text-primary" aria-hidden="true" />
+                    <span>Server MoveNet WebSocket</span>
+                  </>
+                )}
+              </span>
+            </div>
             <Button
               variant="default"
-              onClick={handleStart}
+              size="lg"
+              onClick={() => void handleStart()}
               disabled={!active}
+              className="gap-2 px-6 font-semibold"
             >
+              <Camera className="h-4 w-4" aria-hidden="true" />
               Start Camera
             </Button>
           </div>
         )}
 
-        {/* requesting state — getUserMedia prompt showing */}
+        {/* Requesting state — getUserMedia prompt showing */}
         {videoState === "requesting" && (
           <>
-            <Skeleton className="absolute inset-0 w-full h-full rounded-none" />
-            <p className="relative z-10 text-sm text-muted-foreground">
-              Waiting for camera access…
-            </p>
+            <Skeleton className="absolute inset-0 h-full w-full rounded-none" />
+            <div className="relative z-10 flex flex-col items-center gap-3 rounded-xl border border-border bg-card/90 px-5 py-4">
+              <Loader2
+                className="h-5 w-5 animate-spin text-primary"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-medium text-foreground">
+                Waiting for camera access…
+              </p>
+            </div>
           </>
         )}
 
-        {/* streaming / reconnecting states — video + canvas overlay */}
+        {/* Streaming / Reconnecting states */}
         {(videoState === "streaming" || videoState === "reconnecting") && (
           <>
             <video
@@ -442,84 +908,186 @@ export function VideoCard({
               autoPlay
               playsInline
               muted
-              className="absolute inset-0 w-full h-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover"
               style={{ transform: "scaleX(-1)" }}
             />
-            {/* Visible skeleton overlay canvas */}
+            {/* Glowing skeleton canvas (mirrored mathematically in drawPoseOverlay so angle labels stay readable) */}
             <canvas
               ref={overlayRef}
-              className="absolute inset-0 w-full h-full pointer-events-none"
-              style={{ transform: "scaleX(-1)" }}
+              className="pointer-events-none absolute inset-0 h-full w-full"
             />
 
-            {/* Grade overlay badge — ONLY glassmorphic element (UI-16) */}
-            {currentGrade && (
-              <div className="absolute top-3 left-3">
+            {/* Top-left HUD: Live status pill + audio toggle + stop camera */}
+            <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2">
+              <div
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold tracking-wider text-white shadow-md",
+                  "backdrop-blur-md bg-black/60"
+                )}
+              >
                 <span
                   className={cn(
-                    "inline-flex items-center rounded-lg px-3 py-1 text-sm font-semibold",
-                    "backdrop-blur-md bg-black/40 border border-white/20 text-white"
+                    "h-2 w-2 rounded-full",
+                    videoState === "reconnecting"
+                      ? "animate-pulse bg-amber-400"
+                      : "animate-pulse bg-emerald-400"
                   )}
-                >
-                  {currentGrade}
+                />
+                <span className="tabular-nums">
+                  {videoState === "reconnecting"
+                    ? "RECONNECTING"
+                    : `LIVE${liveFps > 0 ? ` · ${liveFps} FPS` : ""} · ${
+                        engineMode === "local" ? "ON-DEVICE AI" : "SERVER MOVENET"
+                      }`}
                 </span>
               </div>
-            )}
 
-            {/* Stop button */}
-            <div className="absolute bottom-3 right-3">
               <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={handleSoundToggle}
+                aria-label={isSoundOn ? "Mute audio cues" : "Enable audio cues"}
+                aria-pressed={isSoundOn}
+                className="h-8 w-8 rounded-full border-white/20 bg-black/55 text-white backdrop-blur-md hover:bg-black/75 hover:text-white"
+              >
+                {isSoundOn ? (
+                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                )}
+              </Button>
+
+              <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleStop}
-                className="bg-black/50 border-white/20 text-white hover:bg-black/70"
+                className="h-8 gap-1.5 rounded-full border-white/20 bg-black/55 px-3 text-xs font-medium text-white backdrop-blur-md hover:bg-red-950/80 hover:border-red-400/40 hover:text-white"
               >
-                Stop
+                <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                Stop Camera
               </Button>
             </div>
 
-            {/* Reconnecting scrim — solid bg (no backdrop-blur, UI-16) */}
+            {/* Top-right HUD: Glassmorphic GradeBadge pill */}
+            <div className="absolute top-3 right-3 z-10">
+              <GradeBadge
+                grade={currentGrade || "READY"}
+                variant="overlay"
+              />
+            </div>
+
+            {/* Model warm-up badge (shown while camera preview is already live) */}
+            {modelLoading && (
+              <div className="absolute top-14 left-1/2 z-10 -translate-x-1/2">
+                <div className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-black/75 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md">
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Loading On-Device AI model…</span>
+                </div>
+              </div>
+            )}
+
+            {/* Bottom-center HUD: Floating real-time Coaching Cue banner */}
+            {liveFeedback && videoState === "streaming" && (
+              <div className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex justify-center">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={cn(
+                    "max-w-lg rounded-xl border px-4 py-2 text-center text-xs font-medium text-white shadow-lg sm:text-sm",
+                    "backdrop-blur-md",
+                    currentGrade === "GOOD"
+                      ? "border-emerald-400/35 bg-black/70"
+                      : currentGrade === "BAD"
+                        ? "border-rose-400/45 bg-rose-950/80"
+                        : "border-white/15 bg-black/70"
+                  )}
+                >
+                  {liveFeedback}
+                </div>
+              </div>
+            )}
+
+            {/* Reconnecting scrim (server WS mode) */}
             {videoState === "reconnecting" && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 gap-3">
-                <span className="animate-pulse inline-block h-3 w-3 rounded-full bg-amber-500" />
-                <p className="text-sm font-normal text-white">Connection lost</p>
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/65 p-6 text-center">
+                <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-amber-500" />
+                <p className="text-sm font-medium text-white">
+                  Connection lost
+                </p>
                 <p className="text-xs text-zinc-300">
-                  Attempt {reconnectAttemptRef.current} of {BACKOFF_MS.length} — reconnecting…
+                  Attempt {reconnectAttempt} of {BACKOFF_MS.length} — reconnecting…
                 </p>
               </div>
             )}
           </>
         )}
 
-        {/* camera-denied state (D-07) — inline, no toast */}
+        {/* Camera-denied state (D-07) — inline, NO toast */}
         {videoState === "camera-denied" && (
           <div className="flex flex-col items-center gap-4 p-6 text-center">
-            <VideoOff className="h-8 w-8 text-muted-foreground mb-1" />
-            <p className="text-sm font-normal text-foreground">Camera access needed</p>
-            <p className="text-sm text-muted-foreground max-w-xs">
-              Allow camera access in your browser to start a workout. Click Retry after granting permission.
-            </p>
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-muted/40">
+              <VideoOff className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-foreground">
+                Camera access needed
+              </p>
+              <p className="max-w-xs text-sm text-muted-foreground">
+                Allow camera access in your browser to start live form coaching.
+                Click Retry after granting permission.
+              </p>
+            </div>
             <Button variant="default" onClick={handleRetry}>
               Retry
             </Button>
           </div>
         )}
 
-        {/* error state — device error or backoff exhausted */}
+        {/* Error state — accurately distinguishes camera vs server vs model error */}
         {videoState === "error" && (
           <div className="flex flex-col items-center gap-4 p-6 text-center">
-            <WifiOff className="h-8 w-8 text-muted-foreground mb-1" />
-            <p className="text-sm text-muted-foreground max-w-xs">
-              Camera unavailable. It may be in use by another app. Try again.
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-muted/40">
+              {errorKind === "camera" ? (
+                <VideoOff className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+              ) : (
+                <WifiOff className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+              )}
+            </div>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              {errorKind === "camera"
+                ? "Camera unavailable. It may be in use by another app or disconnected. Try again."
+                : errorKind === "model"
+                  ? "On-device AI model failed to initialize. Check your connection and retry."
+                  : "Pose server unreachable. Switch to On-Device AI for instant local coaching, or retry."}
             </p>
-            <Button variant="default" onClick={handleRetry}>
-              Retry
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button variant="default" onClick={handleRetry}>
+                Retry
+              </Button>
+              {errorKind === "server" && onEngineChange && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    onEngineChange("local");
+                    stopStream(false);
+                    engineRef.current = "local";
+                    void handleStart();
+                  }}
+                >
+                  Switch to On-Device AI
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Off-screen capture canvas (not rendered in the DOM visual tree) */}
+      {/* Off-screen JPEG capture canvas used only in server WS mode */}
       <canvas ref={capCanvasRef} className="hidden" />
     </div>
   );

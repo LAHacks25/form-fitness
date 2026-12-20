@@ -1,9 +1,23 @@
-# form-fitness
+# Form Fitness
 
-Real-time exercise form-coaching web app: webcam pose estimation (MoveNet) counts
-reps and grades form for pushups, leg raises, and shoulder presses.
+Real-time AI exercise form-coaching web app: live webcam pose estimation counts reps, grades biomechanics, renders a glowing neon skeleton overlay with live coaching cues, logs workouts, tracks visual analytics, and includes **Coach Blaze AI** — for **Pushups**, **Leg Raises**, **Shoulder Press**, and **Squats**.
 
-## Quick start
+## Live App
+
+**Try it online:** [https://lahacks25.github.io/form-fitness/](https://lahacks25.github.io/form-fitness/)
+
+- Runs **on-device AI pose estimation (MediaPipe Pose Landmarker WebGL/WASM)** directly in your browser over HTTPS — zero server latency, private by default (camera frames never leave your device unless you switch to Server MoveNet mode).
+- Click **"Try Instant Guest Demo"** on the landing page to launch straight into live webcam coaching with pre-seeded sample analytics, or create a local account persisted in your browser.
+
+## Highlights
+
+- **4 Tracked Exercises**: Pushups, Leg Raises, Shoulder Press, and Squats with resolution-independent joint-angle hysteresis rep counting, dynamic L/R side detection, real-time coaching cues, and optional Web Audio rep chimes.
+- **Dual-Engine Pose Tracking**: Defaults to 30–60 FPS on-device MediaPipe WebGL AI, with an optional toggle to stream frames over WebSocket (`/api/pose`) to the Flask MoveNet backend when running full-stack.
+- **Workout Logger**: Full CRUD (create, edit, persistent delete), search, exercise filtering, sorting, KPI summary strip, and responsive container-query table/cards.
+- **Profile & Analytics**: Training streaks, Recharts recent volume & exercise breakdown charts, personal bests, and editable display name.
+- **Coach Blaze AI**: Persistent slide-out AI coaching assistant with quick-prompt chips, workout-log context awareness, optional Gemini API key support, and an intelligent on-device coaching fallback.
+
+## Running the full stack (Docker — macOS and Linux)
 
 ```bash
 cp backend/.env.example backend/.env   # then fill in SECRET_KEY
@@ -11,38 +25,37 @@ docker compose up --build
 # App available at http://localhost
 ```
 
-## Running the full stack (Docker — macOS and Linux)
+**What to expect on first startup:** The backend service may take 60–90 seconds to reach healthy status on first build (TensorFlow and MoveNet weights are baked into the image during build — no runtime download).
 
-As of Phase 5, the full stack — including live pose estimation — runs in Docker on macOS
-via a single command:
+**Apple Silicon (M1/M2/M3):** The backend service is pinned to `platform: linux/arm64` in `docker-compose.yml`. TensorFlow 2.19 ships an official `aarch64` wheel that runs natively without AVX emulation.
+
+## Local Development Workflow
 
 ```bash
-docker compose up --build
-# App available at http://localhost
+# Frontend only (uses on-device AI & local mode automatically if backend isn't running)
+cd frontend
+npm install
+npm run dev
+# App available at http://localhost:5173
 ```
 
-The browser captures the webcam via the native `getUserMedia()` API and streams frames to
-the backend over WebSocket. The backend never opens a camera device (`/dev/video*`). This
-means Docker Desktop on macOS works without any special device passthrough.
-
-**What to expect on first startup:** The backend service may take 60–90 seconds to reach
-healthy status on first build (TensorFlow and MoveNet weights are baked into the image
-during build — no runtime download).
-
-**Apple Silicon (M1/M2/M3):** The backend service is pinned to `platform: linux/arm64` in
-`docker-compose.yml`. TensorFlow 2.19 ships an official `aarch64` wheel that runs natively
-without AVX emulation.
-
-## Development workflow
-
-For frontend-only iteration without rebuilding the backend Docker image:
+For full-stack development with Flask + MongoDB:
 
 ```bash
 # Terminal 1 — backend + mongo in Docker
 docker compose up mongo backend
 
-# Terminal 2 — frontend Vite dev server (hot reload)
+# Terminal 2 — frontend Vite dev server (proxies /api + WebSocket)
 cd frontend
 npm run dev
-# App available at http://localhost:5173
+```
+
+## Tests
+
+```bash
+# Frontend (Vitest)
+cd frontend && npm test
+
+# Backend (pytest)
+cd backend && pytest
 ```

@@ -1,5 +1,4 @@
-import { Route, Routes, useLocation } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
+import { Navigate, Route, Routes } from "react-router-dom";
 
 import Home from "./pages/home";
 import Dashboard from "./pages/dashboard";
@@ -10,82 +9,73 @@ import Profile from "./pages/profile";
 import { RequireAuth } from "./components/RequireAuth";
 import { AppShell } from "./components/layout/AppShell";
 import { PageTransition } from "./components/layout/PageTransition";
-import { CoachBlazeFab } from "./components/chat/CoachBlazeFab";
 
 function App() {
-  const location = useLocation();
-
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
-        {/* Public routes — outside the sidebar shell */}
-        <Route
-          path="/"
-          element={
-            <PageTransition>
-              <Home />
-            </PageTransition>
-          }
-        />
-        <Route
-          path="/login"
-          element={
-            <PageTransition>
-              <Login />
-            </PageTransition>
-          }
-        />
-        <Route
-          path="/signup"
-          element={
-            <PageTransition>
-              <Signup />
-            </PageTransition>
-          }
-        />
+    <Routes>
+      {/* Public routes — outside the persistent sidebar shell */}
+      <Route
+        path="/"
+        element={
+          <PageTransition>
+            <Home />
+          </PageTransition>
+        }
+      />
+      <Route
+        path="/login"
+        element={
+          <PageTransition>
+            <Login />
+          </PageTransition>
+        }
+      />
+      <Route
+        path="/signup"
+        element={
+          <PageTransition>
+            <Signup />
+          </PageTransition>
+        }
+      />
 
-        {/* Authenticated routes — inside the sidebar shell (RequireAuth is the guard) */}
+      {/* Authenticated routes — single persistent RequireAuth + AppShell layout */}
+      <Route
+        element={
+          <RequireAuth>
+            <AppShell />
+          </RequireAuth>
+        }
+      >
         <Route
           path="/dashboard"
           element={
-            <RequireAuth>
-              <AppShell>
-                <CoachBlazeFab />
-                <PageTransition>
-                  <Dashboard />
-                </PageTransition>
-              </AppShell>
-            </RequireAuth>
+            <PageTransition>
+              <Dashboard />
+            </PageTransition>
           }
         />
         <Route
           path="/workouttracker"
           element={
-            <RequireAuth>
-              <AppShell>
-                <CoachBlazeFab />
-                <PageTransition>
-                  <WorkoutLogger />
-                </PageTransition>
-              </AppShell>
-            </RequireAuth>
+            <PageTransition>
+              <WorkoutLogger />
+            </PageTransition>
           }
         />
         <Route
           path="/profile"
           element={
-            <RequireAuth>
-              <AppShell>
-                <CoachBlazeFab />
-                <PageTransition>
-                  <Profile />
-                </PageTransition>
-              </AppShell>
-            </RequireAuth>
+            <PageTransition>
+              <Profile />
+            </PageTransition>
           }
         />
-      </Routes>
-    </AnimatePresence>
+      </Route>
+
+      {/* Catch-all fallback */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

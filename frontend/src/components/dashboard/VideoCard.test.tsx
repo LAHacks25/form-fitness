@@ -2,6 +2,13 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { VideoCard } from "./VideoCard";
 
+// Mock MediaPipe engine so jsdom unit tests never fetch external WASM bundles
+vi.mock("@/lib/pose/mediapipeEngine", () => ({
+  initPoseLandmarker: vi.fn().mockResolvedValue({}),
+  detectVideoFrame: vi.fn().mockReturnValue(null),
+  isPoseLandmarkerReady: vi.fn().mockReturnValue(true),
+}));
+
 // Mock WebSocket used in VideoCard
 const mockWs = {
   OPEN: 1,
@@ -120,5 +127,73 @@ describe("VideoCard (Phase 5: getUserMedia + WS)", () => {
     const { container } = render(<VideoCard active={false} />);
     const card = container.firstElementChild as HTMLElement;
     expect(card.className).not.toMatch(/backdrop-blur/);
+  });
+
+  it("local mode streams with ON-DEVICE AI HUD and emits onConnectionChange(false) on Stop", async () => {
+    const onConnectionChange = vi.fn();
+    render(
+      <VideoCard
+        active={true}
+        exerciseName="pushups"
+        engineMode="local"
+        onConnectionChange={onConnectionChange}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /start camera/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/on-device ai/i)).toBeTruthy();
+      expect(onConnectionChange).toHaveBeenCalledWith(true);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /stop camera/i }));
+
+    await waitFor(() => {
+      expect(onConnectionChange).toHaveBeenCalledWith(false);
+    });
+  });
+
+  it("server mode sends updated exercise mid-stream over open WebSocket without dropping", async () => {
+    const onConnectionChange = vi.fn();
+    const { rerender } = render(
+      <VideoCard
+        active={true}
+        exerciseName="pushups"
+        engineMode="server"
+        onConnectionChange={onConnectionChange}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /start camera/i }));
+
+    await waitFor(() => {
+      expect(mockGetUserMedia).toHaveBeenCalled();
+      expect(mockWs.onopen).not.toBeNull();
+    });
+
+    mockWs.onopen?.(new Event("open"));
+    await waitFor(() => {
+      expect(screen.getByText(/server movenet/i)).toBeTruthy();
+      expect(mockWs.send).toHaveBeenCalledWith(
+        JSON.stringify({ exercise: "pushups" })
+      );
+    });
+
+    // Switch exercise mid-stream
+    rerender(
+      <VideoCard
+        active={true}
+        exerciseName="squats"
+        engineMode="server"
+        onConnectionChange={onConnectionChange}
+      />
+    );
+
+    await waitFor(() => {
+      expect(mockWs.send).toHaveBeenCalledWith(
+        JSON.stringify({ exercise: "squats" })
+      );
+    });
   });
 });

@@ -14,6 +14,8 @@ Real-time exercise form-coaching web app: live webcam pose estimation counts rep
 ## Highlights
 
 - **4 Tracked Movements:** Pushups, Leg Raises, Shoulder Press, and Squats with resolution-independent joint-angle hysteresis rep counting, dynamic left/right side selection, live coaching cues, and optional Web Audio rep chimes.
+- **Video Upload Analysis:** Drop or pick any MP4, MOV, or WebM workout clip to run frame-by-frame MediaPipe pose analysis locally in your browser.
+- **Workout Recording & Form Replay:** Record live webcam sets or inspect uploaded videos in the interactive Form Replay player — toggleable synced skeleton overlay, 0.25×–1.5× slow motion, color-coded GOOD/BAD form timeline, clickable rep jumps, form score summary, download, and 1-click Save to Workout Log.
 - **Dual-Engine Pose Tracking:** Defaults to 30–60 FPS on-device MediaPipe WebGL, with an optional toggle to stream frames over WebSocket (`/api/pose`) to the Flask MoveNet backend when running full-stack.
 - **Workout Logger:** Full CRUD (create, edit, persistent delete), search, exercise filters, sorting, summary KPIs, and a responsive container-query table.
 - **Profile & Analytics:** Training streaks, Recharts recent volume and exercise breakdown charts, personal bests, and editable display name.

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Circle,
   Loader2,
   Square,
   VideoOff,
@@ -23,6 +24,7 @@ import {
   initPoseLandmarker,
   isPoseLandmarkerReady,
 } from "@/lib/pose/mediapipeEngine";
+import type { ReplaySession } from "@/lib/pose/replayTypes";
 import { drawPoseOverlay } from "@/lib/pose/skeletonDrawer";
 import {
   getExerciseConfig,
@@ -30,6 +32,10 @@ import {
   type FormGrade,
   type PoseEngineMode,
 } from "@/lib/pose/types";
+import {
+  createWorkoutRecorder,
+  isRecordingSupported,
+} from "@/lib/pose/workoutRecorder";
 import { cn } from "@/lib/utils";
 
 /**
@@ -91,8 +97,21 @@ interface VideoCardProps {
    * Feeds useWorkoutSession so cumulative rep accounting tracks boundaries cleanly.
    */
   onConnectionChange?: (connected: boolean) => void;
+  /** Called when a recorded workout clip is finalized and ready for replay. */
+  onRecordingComplete?: (session: ReplaySession) => void;
+  /** Called when live workout recording starts (true) or stops/cancels (false). */
+  onRecordingStateChange?: (recording: boolean) => void;
   /** Optional wrapper class overrides (e.g. flush borderless mount inside studio grid). */
   className?: string;
+}
+
+type WorkoutRecorderController = ReturnType<typeof createWorkoutRecorder>;
+
+function formatRecordingTimer(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 // Server WS capture defaults (D-10)
@@ -171,6 +190,8 @@ export function VideoCard({
   resetSignal = 0,
   onMetrics,
   onConnectionChange,
+  onRecordingComplete,
+  onRecordingStateChange,
   className,
 }: VideoCardProps) {
   const [videoState, setVideoState] = useState<VideoState>("idle");
@@ -181,6 +202,8 @@ export function VideoCard({
   const [modelLoading, setModelLoading] = useState<boolean>(false);
   const [reconnectAttempt, setReconnectAttempt] = useState<number>(0);
   const [internalSoundEnabled, setInternalSoundEnabled] = useState<boolean>(true);
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const [recordingSec, setRecordingSec] = useState<number>(0);
 
   const isSoundOn = soundEnabled ?? internalSoundEnabled;
   const handleSoundToggle = useCallback(() => {
@@ -220,12 +243,20 @@ export function VideoCard({
   const fpsFrameCountRef = useRef<number>(0);
   const currentFpsRef = useRef<number>(0);
 
+  // Workout recording refs
+  const recorderRef = useRef<WorkoutRecorderController | null>(null);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const isRecordingRef = useRef(false);
+  const stoppingRecordingRef = useRef(false);
+
   // Latest prop refs (prevents stale closures in RAF & WS callbacks)
   const exerciseRef = useRef(exerciseName);
   const engineRef = useRef<PoseEngineMode>(engineMode);
   const soundEnabledRef = useRef(isSoundOn);
   const onMetricsRef = useRef(onMetrics);
   const onConnectionChangeRef = useRef(onConnectionChange);
+  const onRecordingCompleteRef = useRef(onRecordingComplete);
+  const onRecordingStateChangeRef = useRef(onRecordingStateChange);
   const videoStateRef = useRef<VideoState>(videoState);
 
   useEffect(() => {
@@ -239,6 +270,14 @@ export function VideoCard({
   useEffect(() => {
     onConnectionChangeRef.current = onConnectionChange;
   }, [onConnectionChange]);
+
+  useEffect(() => {
+    onRecordingCompleteRef.current = onRecordingComplete;
+  }, [onRecordingComplete]);
+
+  useEffect(() => {
+    onRecordingStateChangeRef.current = onRecordingStateChange;
+  }, [onRecordingStateChange]);
 
   useEffect(() => {
     videoStateRef.current = videoState;
@@ -447,6 +486,16 @@ export function VideoCard({
 
           triggerRepAudioIfIncremented(serverReps, goodReps);
 
+          if (recorderRef.current?.isRecording()) {
+            recorderRef.current.pushSample({
+              reps: serverReps,
+              goodReps,
+              grade,
+              feedback,
+              keypoints,
+            });
+          }
+
           if (grade !== lastGradeRef.current) {
             lastGradeRef.current = grade;
             setCurrentGrade(grade);
@@ -634,6 +683,17 @@ export function VideoCard({
 
         triggerRepAudioIfIncremented(evalResult.reps, evalResult.goodReps);
 
+        if (recorderRef.current?.isRecording()) {
+          recorderRef.current.pushSample({
+            reps: evalResult.reps,
+            goodReps: evalResult.goodReps,
+            grade: evalResult.grade,
+            feedback: evalResult.feedback,
+            keypoints: evalResult.keypoints,
+            primaryAngle: evalResult.primaryAngle,
+          });
+        }
+
         if (evalResult.grade !== lastGradeRef.current) {
           lastGradeRef.current = evalResult.grade;
           setCurrentGrade(evalResult.grade);
@@ -661,9 +721,108 @@ export function VideoCard({
   );
 
   // ---------------------------------------------------------------------------
+  // Built-in Workout Recording (MediaRecorder + synchronized pose timeline)
+  // ---------------------------------------------------------------------------
+  const clearRecordingTimer = useCallback(() => {
+    if (recordingTimerRef.current !== null) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+  }, []);
+
+  const cancelRecording = useCallback(() => {
+    clearRecordingTimer();
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    stoppingRecordingRef.current = false;
+    if (recorder) {
+      try {
+        recorder.cancel();
+      } catch {
+        // Ignore recorder cancel errors during teardown
+      }
+    }
+    if (isRecordingRef.current) {
+      isRecordingRef.current = false;
+      setIsRecording(false);
+      setRecordingSec(0);
+      onRecordingStateChangeRef.current?.(false);
+    }
+  }, [clearRecordingTimer]);
+
+  const handleStartRecording = useCallback(() => {
+    const stream = streamRef.current;
+    if (!stream || !isRecordingSupported() || recorderRef.current?.isRecording()) {
+      return;
+    }
+
+    try {
+      const recorder = createWorkoutRecorder(stream, {
+        exercise: resolveExerciseId(exerciseRef.current),
+        videoWidth: videoRef.current?.videoWidth || 640,
+        videoHeight: videoRef.current?.videoHeight || 480,
+        mirrored: true,
+      });
+      recorder.start();
+      recorderRef.current = recorder;
+      isRecordingRef.current = true;
+      setRecordingSec(0);
+      setIsRecording(true);
+      onRecordingStateChangeRef.current?.(true);
+
+      clearRecordingTimer();
+      recordingTimerRef.current = setInterval(() => {
+        const current = recorderRef.current;
+        if (current?.isRecording()) {
+          setRecordingSec(Math.floor(current.getElapsedSec()));
+        }
+      }, 1000);
+    } catch (err) {
+      console.error("VideoCard: failed to start recording:", err);
+      cancelRecording();
+    }
+  }, [clearRecordingTimer, cancelRecording]);
+
+  const handleStopRecording = useCallback(async () => {
+    const recorder = recorderRef.current;
+    if (!recorder || !recorder.isRecording() || stoppingRecordingRef.current) {
+      return null;
+    }
+
+    stoppingRecordingRef.current = true;
+    clearRecordingTimer();
+    try {
+      const session = await recorder.stop();
+      recorderRef.current = null;
+      isRecordingRef.current = false;
+      setIsRecording(false);
+      setRecordingSec(0);
+      onRecordingStateChangeRef.current?.(false);
+      onRecordingCompleteRef.current?.(session);
+      return session;
+    } catch (err) {
+      console.error("VideoCard: failed to finalize recording:", err);
+      try {
+        recorder.cancel();
+      } catch {
+        // Ignore secondary cancel errors
+      }
+      recorderRef.current = null;
+      isRecordingRef.current = false;
+      setIsRecording(false);
+      setRecordingSec(0);
+      onRecordingStateChangeRef.current?.(false);
+      return null;
+    } finally {
+      stoppingRecordingRef.current = false;
+    }
+  }, [clearRecordingTimer]);
+
+  // ---------------------------------------------------------------------------
   // Lifecycle handlers (Start / Stop / Retry)
   // ---------------------------------------------------------------------------
   const handleStart = useCallback(async () => {
+    cancelRecording();
     stopStream(false);
     const token = sessionTokenRef.current;
     setVideoState("requesting");
@@ -714,21 +873,25 @@ export function VideoCard({
         setVideoState("error");
       }
     }
-  }, [stopStream, startLocalEngine, startServerEngine]);
+  }, [cancelRecording, stopStream, startLocalEngine, startServerEngine]);
 
-  const handleStop = useCallback(() => {
+  const handleStop = useCallback(async () => {
+    if (recorderRef.current?.isRecording()) {
+      await handleStopRecording();
+    }
     stopStream(true);
     setVideoState("idle");
     setCurrentGrade("");
     setLiveFeedback("");
     lastGradeRef.current = "";
     lastFeedbackRef.current = "";
-  }, [stopStream]);
+  }, [handleStopRecording, stopStream]);
 
   const handleRetry = useCallback(() => {
+    cancelRecording();
     stopStream(false);
     void handleStart();
-  }, [stopStream, handleStart]);
+  }, [cancelRecording, stopStream, handleStart]);
 
   // Attach MediaStream to <video> whenever streaming/reconnecting mounts the element
   useEffect(() => {
@@ -823,6 +986,7 @@ export function VideoCard({
   // Stop everything on unmount or when active becomes false
   useEffect(() => {
     if (!active) {
+      cancelRecording();
       stopStream(true);
       setVideoState("idle");
       setCurrentGrade("");
@@ -831,9 +995,23 @@ export function VideoCard({
       lastFeedbackRef.current = "";
     }
     return () => {
+      if (recordingTimerRef.current !== null) {
+        clearInterval(recordingTimerRef.current);
+        recordingTimerRef.current = null;
+      }
+      if (recorderRef.current) {
+        try {
+          recorderRef.current.cancel();
+        } catch {
+          // Ignore recorder cancel errors during unmount
+        }
+        recorderRef.current = null;
+      }
       stopStream(true);
     };
-  }, [active, stopStream]);
+  }, [active, cancelRecording, stopStream]);
+
+  const recordingSupported = isRecordingSupported();
 
   return (
     <div
@@ -931,6 +1109,43 @@ export function VideoCard({
                 className="h-7 rounded-full px-2.5 text-[11px]"
               />
 
+              {recordingSupported && videoState === "streaming" && (
+                isRecording ? (
+                  <div className="inline-flex h-7 items-center gap-1.5 rounded-full border border-red-500/35 bg-[#0B0B0C]/75 pl-2.5 pr-1 text-xs font-medium text-foreground backdrop-blur-md">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 animate-pulse rounded-full bg-red-500"
+                    />
+                    <span className="font-mono text-[11px] tabular-nums text-red-200">
+                      {formatRecordingTimer(recordingSec)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleStopRecording()}
+                      aria-label="Stop recording"
+                      className="rounded-full bg-red-500/20 px-2 py-0.5 text-[11px] font-medium text-red-200 transition-colors hover:bg-red-500/35 hover:text-white"
+                    >
+                      Stop Rec
+                    </button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleStartRecording}
+                    aria-label="Record workout"
+                    className="h-7 gap-1.5 rounded-full border border-white/10 bg-[#0B0B0C]/65 px-2.5 text-xs font-medium text-foreground/90 backdrop-blur-md hover:border-red-400/40 hover:bg-[#0B0B0C]/85 hover:text-foreground"
+                  >
+                    <Circle
+                      className="h-2.5 w-2.5 fill-red-500 text-red-500"
+                      aria-hidden="true"
+                    />
+                    <span>Record</span>
+                  </Button>
+                )
+              )}
+
               <Button
                 type="button"
                 variant="ghost"
@@ -954,7 +1169,7 @@ export function VideoCard({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={handleStop}
+                onClick={() => void handleStop()}
                 aria-label="Stop camera"
                 className="h-7 gap-1.5 rounded-full border border-white/10 bg-[#0B0B0C]/65 px-2.5 text-xs font-medium text-foreground/90 backdrop-blur-md hover:border-red-400/40 hover:bg-red-500/15 hover:text-red-300"
               >

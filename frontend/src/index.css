@@ -289,3 +289,137 @@
     outline-offset: 2px;
   }
 }
+
+/* Semantic <progress> bar for local video analysis and form score */
+.form-progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  display: block;
+  inline-size: 100%;
+  block-size: 0.375rem;
+  container-type: inline-size;
+  --progress-bar-radius: 1e5px;
+  --progress-bar-track: oklch(1 0 0 / 12%);
+  --progress-bar-fill: var(--accent-volt);
+  --progress-bar-indeterminate-size: 30%;
+  --progress-bar-indeterminate-animation-duration: 1.5s;
+  border-radius: var(--progress-bar-radius);
+  background: var(--progress-bar-track);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-progress {
+    --progress-bar-indeterminate-animation-duration: 10s;
+  }
+}
+
+.form-progress:indeterminate {
+  --progress-bar-animation: var(
+    --progress-bar-indeterminate-animation,
+    form-progress-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear
+  );
+}
+
+.form-progress:dir(rtl) {
+  --progress-bar-indeterminate-animation: form-progress-indeterminate
+    var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+}
+
+.form-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.form-progress::-webkit-progress-value {
+  background: var(--progress-bar-fill);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.2s ease;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+.form-progress::-moz-progress-bar {
+  background: var(--progress-bar-fill);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.2s ease;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+@keyframes form-progress-indeterminate {
+  from,
+  to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}
+
+/* Brand-consistent replay scrubber (<input type="range">) */
+.replay-scrubber {
+  accent-color: #B8E600;
+  cursor: pointer;
+  block-size: 1.25rem;
+}
+
+.replay-scrubber:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@supports not (accent-color: #B8E600) {
+  .replay-scrubber {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+  }
+
+  .replay-scrubber::-webkit-slider-runnable-track {
+    inline-size: 100%;
+    block-size: 0.375rem;
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      #B8E600 var(--replay-progress, 0%),
+      oklch(1 0 0 / 16%) var(--replay-progress, 0%)
+    );
+  }
+
+  .replay-scrubber::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    block-size: 0.875rem;
+    inline-size: 0.875rem;
+    border-radius: 9999px;
+    background: #B8E600;
+    border: 2px solid #0B0B0C;
+    cursor: pointer;
+    margin-block-start: -0.25rem;
+  }
+
+  .replay-scrubber::-moz-range-track {
+    inline-size: 100%;
+    block-size: 0.375rem;
+    border-radius: 9999px;
+    background: oklch(1 0 0 / 16%);
+  }
+
+  .replay-scrubber::-moz-range-progress {
+    block-size: 0.375rem;
+    border-radius: 9999px;
+    background: #B8E600;
+  }
+
+  .replay-scrubber::-moz-range-thumb {
+    block-size: 0.875rem;
+    inline-size: 0.875rem;
+    border-radius: 9999px;
+    background: #B8E600;
+    border: 2px solid #0B0B0C;
+    cursor: pointer;
+  }
+}

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { FormReplayPlayer } from "../FormReplayPlayer";
 import type { ReplaySession } from "@/lib/pose/replayTypes";
@@ -276,5 +276,59 @@ describe("FormReplayPlayer", () => {
 
     fireEvent.change(scrubber, { target: { value: "10.5" } });
     expect(video.currentTime).toBeCloseTo(10.5, 2);
+  });
+
+  it("copies a formatted plain-text Form Report to clipboard and shows Copied feedback", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    const session = createMockSession();
+    render(<FormReplayPlayer session={session} />);
+
+    const copyBtn = screen.getByRole("button", { name: /copy report/i });
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+
+    const copiedText = writeText.mock.calls[0][0] as string;
+    expect(copiedText).toContain("Squats");
+    expect(copiedText).toContain("Reps: 3");
+    expect(copiedText).toContain("Good reps: 2");
+    expect(copiedText).toContain("Form score: 67%");
+    expect(copiedText).toContain("Rep 1");
+    expect(copiedText).toContain("Rep 2");
+    expect(copiedText).toContain("Keep chest upright — avoid leaning forward.");
+
+    await waitFor(() => {
+      expect(screen.getByText("Copied")).toBeTruthy();
+    });
+  });
+
+  it("renders Saved locally badge when isSavedInVault is true and invokes onDeleteReplay", () => {
+    const session = createMockSession();
+    const onDeleteReplay = vi.fn();
+
+    const { rerender } = render(<FormReplayPlayer session={session} />);
+    expect(screen.queryByText("Saved locally")).toBeNull();
+    expect(screen.queryByRole("button", { name: /delete/i })).toBeNull();
+
+    rerender(
+      <FormReplayPlayer
+        session={session}
+        isSavedInVault={true}
+        onDeleteReplay={onDeleteReplay}
+      />
+    );
+
+    expect(screen.getByText("Saved locally")).toBeTruthy();
+    const deleteBtn = screen.getByRole("button", { name: /delete/i });
+    fireEvent.click(deleteBtn);
+    expect(onDeleteReplay).toHaveBeenCalledTimes(1);
+    expect(onDeleteReplay).toHaveBeenCalledWith(session.id);
   });
 });

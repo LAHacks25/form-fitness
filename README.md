@@ -14,12 +14,13 @@ Real-time exercise form-coaching web app: live webcam pose estimation counts rep
 ## Highlights
 
 - **4 Tracked Movements:** Pushups, Leg Raises, Shoulder Press, and Squats with resolution-independent joint-angle hysteresis rep counting, dynamic left/right side selection, live coaching cues, and optional Web Audio rep chimes.
+- **Hands-Free Voice Coaching & Guided Multi-Set Rest Timers:** Optional Web Speech API voice cues (rate-limited form corrections + high-priority rep milestones) paired with guided presets (`Pushup Builder`, `Lower Body Strength`, `Core Burner`, `Full-Body Circuit`, or custom sets × reps), automatic rest countdowns (`+15s` / `Skip Rest`), and multi-set accumulation into 1-click Save Workout.
 - **Video Upload Analysis:** Drop or pick any MP4, MOV, or WebM workout clip to run frame-by-frame MediaPipe pose analysis locally in your browser.
-- **Workout Recording & Form Replay:** Record live webcam sets or inspect uploaded videos in the interactive Form Replay player — toggleable synced skeleton overlay, 0.25×–1.5× slow motion, color-coded GOOD/BAD form timeline, clickable rep jumps, form score summary, download, and 1-click Save to Workout Log.
+- **Persistent Form Replay Vault & Form Quality Trends:** Recorded and uploaded clips auto-save to a client-side IndexedDB vault (`form_fitness_replays_v1`, up to 10 clips) and replay with synced skeleton overlay, 0.25×–1.5× slow motion, color-coded GOOD/BAD timeline, clickable rep jumps, Copy Report, and a Profile Form Quality Trend chart + Saved Form Replays library.
 - **Dual-Engine Pose Tracking:** Defaults to 30–60 FPS on-device MediaPipe WebGL, with an optional toggle to stream frames over WebSocket (`/api/pose`) to the Flask MoveNet backend when running full-stack.
-- **Workout Logger:** Full CRUD (create, edit, persistent delete), search, exercise filters, sorting, summary KPIs, and a responsive container-query table.
-- **Profile & Analytics:** Training streaks, Recharts recent volume and exercise breakdown charts, personal bests, and editable display name.
-- **Coach Blaze:** Persistent slide-out training assistant with quick-prompt chips, workout-log context awareness, optional Gemini API key support, and an on-device coaching fallback.
+- **Workout Logger, Weekly Goals & Data Portability:** Full CRUD (create, edit, persistent delete), inline Weekly Goal progress tracker (1–7 sessions/week), 1-click Quick Templates, RFC 4180 CSV export, versioned JSON backup/restore import, search, filters, sorting, and summary KPIs.
+- **Profile & Analytics:** Training streaks, Recharts recent volume, exercise breakdown, Form Quality Trend area chart, saved form replays, personal bests, and editable display name.
+- **Coach Blaze:** Persistent slide-out training assistant with quick-prompt chips, workout-log & weekly-goal context awareness, progressive overload targets, optional Gemini API key support, and an on-device coaching fallback.
 
 ## Local Development
 
@@ -52,7 +53,7 @@ cd frontend && npm run dev
 ## Tests
 
 ```bash
-# Frontend (Vitest — 72 tests)
+# Frontend (Vitest — 138 tests)
 cd frontend && npm test
 
 # Backend (pytest — 64 unit tests)

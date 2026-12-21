@@ -1,8 +1,18 @@
-import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { Link, useInRouterContext } from "react-router-dom";
 import NumberFlow from "@number-flow/react";
 import { toast } from "sonner";
 import {
   ResponsiveContainer,
+  AreaChart,
+  Area,
   BarChart,
   Bar,
   XAxis,
@@ -14,7 +24,10 @@ import {
   Cell,
 } from "recharts";
 import {
+  Activity,
+  ArrowUpRight,
   Dumbbell,
+  Film,
   Flame,
   TrendingUp,
   Zap,
@@ -31,10 +44,20 @@ import {
   Loader2,
   BarChart3,
   PieChart as PieChartIcon,
+  Trash2,
 } from "lucide-react";
 
 import { api, type Workout } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import {
+  loadReplaysFromVault,
+  deleteReplayFromVault,
+} from "@/lib/pose/replayStorage";
+import {
+  revokeReplayUrl,
+  type ReplaySession,
+} from "@/lib/pose/replayTypes";
+import { getExerciseConfig } from "@/lib/pose/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +94,28 @@ function AnimatedCounter({
     return <span className={className}>{value.toLocaleString()}</span>;
   }
   return <NumberFlow value={value} className={className} />;
+}
+
+function DashboardLink({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  const inRouter = useInRouterContext();
+  if (inRouter) {
+    return (
+      <Link to="/dashboard" className={className}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <a href="/dashboard" className={className}>
+      {children}
+    </a>
+  );
 }
 
 function normalizeExerciseName(name: string): string {
@@ -197,8 +242,10 @@ export default function Profile() {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [workouts, setWorkouts] = useState<Workout[]>([]);
+  const [savedReplays, setSavedReplays] = useState<ReplaySession[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const savedReplaysRef = useRef<ReplaySession[]>([]);
 
   // Inline display name edit state
   const [isEditingName, setIsEditingName] = useState(false);
@@ -210,9 +257,13 @@ export default function Profile() {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const [profileData, workoutsData] = await Promise.all([
+      const [profileData, workoutsData, vaultReplays] = await Promise.all([
         api.auth.getProfile(),
         api.workouts.list(),
+        loadReplaysFromVault().catch((err) => {
+          console.error("Error loading saved form replays:", err);
+          return [] as ReplaySession[];
+        }),
       ]);
 
       const resolvedEmail = profileData?.email ?? auth?.user?.email ?? "";
@@ -224,9 +275,16 @@ export default function Profile() {
         auth?.user?.username?.trim() ||
         fallbackName;
 
+      for (const prev of savedReplaysRef.current) {
+        revokeReplayUrl(prev);
+      }
+      const nextReplays = Array.isArray(vaultReplays) ? vaultReplays : [];
+      savedReplaysRef.current = nextReplays;
+
       setEmail(resolvedEmail);
       setUsername(resolvedName);
       setWorkouts(Array.isArray(workoutsData) ? workoutsData : []);
+      setSavedReplays(nextReplays);
     } catch (err) {
       console.error("Error loading profile data:", err);
       setLoadError("We couldn't load your profile and analytics right now.");
@@ -237,8 +295,29 @@ export default function Profile() {
 
   useEffect(() => {
     loadData();
+    return () => {
+      for (const replay of savedReplaysRef.current) {
+        revokeReplayUrl(replay);
+      }
+      savedReplaysRef.current = [];
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function handleDeleteSavedReplay(id: string) {
+    try {
+      await deleteReplayFromVault(id);
+      const removed = savedReplaysRef.current.find((r) => r.id === id);
+      revokeReplayUrl(removed);
+      const remaining = savedReplaysRef.current.filter((r) => r.id !== id);
+      savedReplaysRef.current = remaining;
+      setSavedReplays(remaining);
+      toast.success("Form replay deleted");
+    } catch (err) {
+      console.error("Failed to delete replay:", err);
+      toast.error("Couldn't delete form replay. Please try again.");
+    }
+  }
 
   const analytics = useMemo(() => {
     const totalWorkouts = workouts.length;
@@ -319,6 +398,49 @@ export default function Profile() {
       recentSessions,
     };
   }, [workouts]);
+
+  const formAnalytics = useMemo(() => {
+    if (savedReplays.length === 0) {
+      return {
+        averageAccuracy: null as number | null,
+        trendData: [] as {
+          id: string;
+          name: string;
+          fullDate: string;
+          exercise: string;
+          accuracy: number;
+          reps: number;
+          goodReps: number;
+        }[],
+        recentReplays: [] as ReplaySession[],
+      };
+    }
+
+    const chronological = [...savedReplays].sort((a, b) => {
+      const ta = Date.parse(a.createdAt);
+      const tb = Date.parse(b.createdAt);
+      return (Number.isFinite(ta) ? ta : 0) - (Number.isFinite(tb) ? tb : 0);
+    });
+
+    const trendData = chronological.slice(-10).map((replay) => ({
+      id: replay.id,
+      name: formatShortDate(replay.createdAt),
+      fullDate: formatFullDate(replay.createdAt),
+      exercise: getExerciseConfig(replay.exercise).label,
+      accuracy: Math.max(0, Math.min(100, Math.round(replay.accuracy))),
+      reps: replay.totalReps,
+      goodReps: replay.goodReps,
+    }));
+
+    const accuracySum = trendData.reduce((sum, item) => sum + item.accuracy, 0);
+    const averageAccuracy = Math.round(accuracySum / trendData.length);
+
+    return {
+      averageAccuracy,
+      trendData,
+      recentReplays: savedReplays.slice(0, 5),
+    };
+  }, [savedReplays]);
 
   function startEditingName() {
     setNameDraft(username);
@@ -876,6 +998,278 @@ export default function Profile() {
                 ))}
               </ul>
             </div>
+          )}
+        </section>
+      </div>
+
+      {/* Form Quality Trend & Saved Form Replays (7 / 5 split) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left 7 Cols — Form Quality Trend AreaChart */}
+        <section
+          aria-label="Form Quality Trend"
+          className="lg:col-span-7 rounded-xl border border-border bg-card p-6 flex flex-col gap-5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                Form Quality Trend
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Form accuracy across saved replay sessions
+              </p>
+            </div>
+
+            {!isLoading && formAnalytics.averageAccuracy !== null ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="text-right">
+                  <p className="text-[11px] text-muted-foreground">Avg score</p>
+                  <p
+                    className={cn(
+                      "font-mono text-lg font-semibold tabular-nums leading-tight",
+                      formAnalytics.averageAccuracy >= 60
+                        ? "text-[#B8E600]"
+                        : "text-foreground"
+                    )}
+                  >
+                    {formAnalytics.averageAccuracy}%
+                  </p>
+                </div>
+                <Activity
+                  className="size-4 text-muted-foreground/70 shrink-0"
+                  aria-hidden="true"
+                />
+              </div>
+            ) : (
+              <Activity
+                className="size-4 text-muted-foreground/70 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+            )}
+          </div>
+
+          {isLoading ? (
+            <Skeleton
+              className="h-[250px] w-full rounded-lg bg-secondary"
+              data-slot="skeleton"
+            />
+          ) : formAnalytics.trendData.length === 0 ? (
+            <div className="flex h-[250px] flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/40 text-center px-5">
+              <p className="text-sm font-medium text-foreground">
+                No form sessions saved yet
+              </p>
+              <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                Record a quick live set or upload a workout video to track your
+                form accuracy over time.
+              </p>
+              <DashboardLink className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+                <span>Open Coaching Studio</span>
+                <ArrowUpRight className="size-3.5" aria-hidden="true" />
+              </DashboardLink>
+            </div>
+          ) : (
+            <div className="h-[250px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={formAnalytics.trendData}
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient
+                      id="formQualityFill"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="5%"
+                        stopColor="#B8E600"
+                        stopOpacity={0.28}
+                      />
+                      <stop
+                        offset="95%"
+                        stopColor="#B8E600"
+                        stopOpacity={0.0}
+                      />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    stroke="rgba(255,255,255,0.06)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="name"
+                    tick={{
+                      fill: "#92929C",
+                      fontSize: 11,
+                      fontFamily:
+                        '"Inter", ui-sans-serif, system-ui, sans-serif',
+                    }}
+                    axisLine={{ stroke: "rgba(255,255,255,0.06)" }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    ticks={[0, 25, 50, 75, 100]}
+                    tickFormatter={(val) => `${val}%`}
+                    tick={{
+                      fill: "#92929C",
+                      fontSize: 11,
+                      fontFamily:
+                        '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
+                    }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <RechartsTooltip
+                    contentStyle={{
+                      backgroundColor: "#161619",
+                      border: "1px solid rgba(255, 255, 255, 0.08)",
+                      borderRadius: "8px",
+                      color: "#F4F4F2",
+                      fontSize: "12px",
+                    }}
+                    itemStyle={{ color: "#F4F4F2" }}
+                    labelStyle={{ color: "#92929C", marginBottom: "4px" }}
+                    labelFormatter={(_label, payload) => {
+                      const item = payload?.[0]?.payload as
+                        | { exercise?: string; fullDate?: string }
+                        | undefined;
+                      return item
+                        ? `${item.exercise} · ${item.fullDate}`
+                        : String(_label ?? "");
+                    }}
+                    formatter={(value) => [`${value}%`, "Form accuracy"]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="accuracy"
+                    stroke="#B8E600"
+                    strokeWidth={2}
+                    fill="url(#formQualityFill)"
+                    dot={{
+                      r: 3,
+                      fill: "#B8E600",
+                      stroke: "#131315",
+                      strokeWidth: 1.5,
+                    }}
+                    activeDot={{
+                      r: 5,
+                      fill: "#B8E600",
+                      stroke: "#0B0B0C",
+                      strokeWidth: 2,
+                    }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+
+        {/* Right 5 Cols — Saved Form Replays */}
+        <section
+          aria-label="Saved Form Replays"
+          className="lg:col-span-5 rounded-xl border border-border bg-card p-6 flex flex-col gap-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                Saved Form Replays
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {savedReplays.length > 0
+                  ? `${savedReplays.length} stored locally on this device`
+                  : "Recent clips stored locally"}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <DashboardLink className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/60 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-white/15 hover:bg-secondary">
+                <span>Dashboard</span>
+                <ArrowUpRight className="size-3" aria-hidden="true" />
+              </DashboardLink>
+              <Film
+                className="size-4 text-muted-foreground/70 shrink-0"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
+
+          {isLoading ? (
+            <div className="divide-y divide-border">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="py-3">
+                  <Skeleton
+                    className="h-10 w-full rounded-md bg-secondary"
+                    data-slot="skeleton"
+                  />
+                </div>
+              ))}
+            </div>
+          ) : formAnalytics.recentReplays.length === 0 ? (
+            <div className="flex h-[250px] flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/40 text-center px-4">
+              <p className="text-sm font-medium text-foreground">
+                No saved replays
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Recorded and uploaded form analyses appear here automatically.
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border">
+              {formAnalytics.recentReplays.map((replay) => {
+                const exerciseLabel = getExerciseConfig(replay.exercise).label;
+                const accuracy = Math.max(
+                  0,
+                  Math.min(100, Math.round(replay.accuracy))
+                );
+                return (
+                  <li
+                    key={replay.id}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">
+                          {exerciseLabel}
+                        </p>
+                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                          ·{" "}
+                          {replay.source === "recorded"
+                            ? "Recorded"
+                            : "Uploaded"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground tabular-nums mt-0.5">
+                        {formatFullDate(replay.createdAt)} · {replay.totalReps}{" "}
+                        {replay.totalReps === 1 ? "rep" : "reps"}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={cn(
+                          "rounded-full border border-border bg-secondary px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums",
+                          accuracy >= 60 ? "text-[#B8E600]" : "text-[#F87171]"
+                        )}
+                      >
+                        {accuracy}%
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => void handleDeleteSavedReplay(replay.id)}
+                        aria-label={`Delete ${exerciseLabel} replay`}
+                        className="size-7 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </section>
       </div>

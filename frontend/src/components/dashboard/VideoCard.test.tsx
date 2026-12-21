@@ -196,4 +196,81 @@ describe("VideoCard (Phase 5: getUserMedia + WS)", () => {
       );
     });
   });
+
+  it("renders Record button during streaming when MediaRecorder is supported and finalizes recording on Stop Rec", async () => {
+    const originalMediaRecorder = globalThis.MediaRecorder;
+    const originalCreateObjectURL = URL.createObjectURL;
+
+    class MockMediaRecorder {
+      static isTypeSupported = vi.fn().mockReturnValue(true);
+      state: RecordingState = "inactive";
+      mimeType = "video/webm";
+      ondataavailable: ((ev: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: ((ev: Event) => void) | null = null;
+
+      start() {
+        this.state = "recording";
+      }
+
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable?.({
+          data: new Blob(["mock-video"], { type: "video/webm" }),
+        } as BlobEvent);
+        this.onstop?.();
+      }
+    }
+
+    vi.stubGlobal("MediaRecorder", MockMediaRecorder);
+    URL.createObjectURL = vi.fn().mockReturnValue("blob:mock-replay-url");
+
+    try {
+      const onRecordingComplete = vi.fn();
+      const onRecordingStateChange = vi.fn();
+
+      render(
+        <VideoCard
+          active={true}
+          exerciseName="squats"
+          engineMode="local"
+          onRecordingComplete={onRecordingComplete}
+          onRecordingStateChange={onRecordingStateChange}
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /start camera/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: /record workout/i })).toBeTruthy();
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /record workout/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: /stop recording/i })).toBeTruthy();
+        expect(onRecordingStateChange).toHaveBeenCalledWith(true);
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /stop recording/i }));
+
+      await waitFor(() => {
+        expect(onRecordingStateChange).toHaveBeenCalledWith(false);
+        expect(onRecordingComplete).toHaveBeenCalledWith(
+          expect.objectContaining({
+            source: "recorded",
+            exercise: "squats",
+            videoUrl: "blob:mock-replay-url",
+          })
+        );
+      });
+    } finally {
+      if (originalMediaRecorder === undefined) {
+        delete (globalThis as Record<string, unknown>).MediaRecorder;
+      } else {
+        vi.stubGlobal("MediaRecorder", originalMediaRecorder);
+      }
+      URL.createObjectURL = originalCreateObjectURL;
+    }
+  });
 });

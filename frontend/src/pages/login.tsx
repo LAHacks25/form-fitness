@@ -1,15 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Loader2,
-} from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 
-import loginBgImg from "@/assets/login_background.jpg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,15 +24,15 @@ function BrandMark({ className }: { className?: string }) {
         y="2"
         width="60"
         height="60"
-        rx="6"
-        fill="#0A0A0B"
+        rx="14"
+        fill="#0B0B0C"
         stroke="#242428"
         strokeWidth="2"
       />
-      <rect x="14" y="14" width="10" height="36" fill="#D4FF00" />
-      <polygon points="14,14 50,14 45,23 14,23" fill="#D4FF00" />
-      <polygon points="14,29 42,29 37,38 14,38" fill="#F4F4F0" />
-      <rect x="42" y="42" width="8" height="8" fill="#D4FF00" />
+      <rect x="18" y="16" width="7" height="32" rx="1.5" fill="#F4F4F2" />
+      <rect x="18" y="16" width="28" height="7" rx="1.5" fill="#F4F4F2" />
+      <rect x="18" y="29" width="21" height="7" rx="1.5" fill="#F4F4F2" />
+      <circle cx="44" cy="44" r="4" fill="#B8E600" />
     </svg>
   );
 }
@@ -146,286 +138,198 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-dvh grid-cols-1 bg-background text-foreground lg:grid-cols-12">
+    <div className="flex min-h-dvh flex-col justify-center bg-background px-6 py-12 text-foreground">
       {/* Single polite live region for accessible error announcements */}
       <div aria-live="polite" className="visually-hidden">
         {liveAnnouncement}
       </div>
 
-      {/* Left 6 Cols — Full-bleed Monochrome Editorial Panel */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-[#0A0A0B] p-10 lg:col-span-6 lg:flex xl:p-14">
-        <img
-          src={loginBgImg}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover object-center grayscale contrast-125 brightness-50"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0B] via-[#0A0A0B]/45 to-[#0A0A0B]/75"
-        />
-
-        <div className="relative z-10 flex items-center justify-between">
+      <main className="mx-auto w-full max-w-sm">
+        <div className="mb-8">
           <NavLink
             to="/"
-            className="inline-flex items-center gap-2.5 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-center gap-2 rounded-md text-sm font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <BrandMark className="size-7 shrink-0" />
-            <span className="font-heading text-lg font-extrabold tracking-wider uppercase text-foreground">
-              FORM <span className="text-primary">//</span> FITNESS
-            </span>
+            <BrandMark className="size-6 shrink-0" />
+            <span>Form Fitness</span>
           </NavLink>
-          <span className="border border-border bg-[#0A0A0B]/85 px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.16em] uppercase text-muted-foreground">
-            AUTH // 01
-          </span>
         </div>
 
-        <div className="relative z-10 max-w-lg space-y-4">
-          <div className="font-mono text-[11px] font-bold tracking-[0.16em] uppercase text-primary">
-            ATHLETE STUDIO ACCESS
-          </div>
-          <h2 className="font-display text-5xl leading-[0.94] font-extrabold tracking-tight uppercase text-foreground xl:text-6xl">
-            TRAIN WITH <span className="text-primary">PRECISION.</span>
-            <br />
-            LOG EVERY SESSION.
-          </h2>
-          <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            Real-time 60 FPS joint tracking, automated rep state machines, and
-            full training volume history inside one carbon workspace.
+        <div className="mb-8 space-y-1.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Sign in
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Resume your live form coaching and workout log.
           </p>
         </div>
 
-        <div className="relative z-10 grid grid-cols-3 border-t border-border/80 pt-5 font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">
-          <div>
-            <span className="block font-bold text-foreground">17 JOINTS</span>
-            <span className="text-[10px]">LIVE MESH</span>
-          </div>
-          <div>
-            <span className="block font-bold text-primary">60 FPS</span>
-            <span className="text-[10px]">ON-DEVICE</span>
-          </div>
-          <div>
-            <span className="block font-bold text-foreground">PRIVATE</span>
-            <span className="text-[10px]">ZERO UPLOAD</span>
-          </div>
-        </div>
-      </aside>
-
-      {/* Right 6 Cols — Matte Carbon Form Panel */}
-      <main className="flex flex-col justify-between bg-background px-6 py-8 sm:px-10 lg:col-span-6 lg:px-14 lg:py-10">
-        <div className="flex items-center justify-between">
-          <NavLink
-            to="/"
-            className="inline-flex items-center gap-2.5 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:invisible"
-          >
-            <BrandMark className="size-7 shrink-0" />
-            <span className="font-heading text-base font-extrabold tracking-wider uppercase text-foreground">
-              FORM <span className="text-primary">//</span> FITNESS
-            </span>
-          </NavLink>
-
-          <NavLink
-            to="/"
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-[0.14em] uppercase text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            <span>HOME</span>
-          </NavLink>
-        </div>
-
-        <div className="mx-auto w-full max-w-md py-10">
-          <div className="mb-8 space-y-2">
-            <div className="font-mono text-[11px] font-bold tracking-[0.16em] uppercase text-primary">
-              SIGN IN // STUDIO
-            </div>
-            <h1 className="font-display text-4xl font-extrabold tracking-tight uppercase text-foreground sm:text-5xl">
-              SIGN IN TO YOUR STUDIO
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Resume live pose coaching and synced workout logs.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} noValidate className="space-y-5">
-            <div className="space-y-2">
-              <Label
-                htmlFor="email"
-                className="font-mono text-[11px] font-medium tracking-[0.14em] uppercase text-muted-foreground"
-              >
-                Email
-              </Label>
-              <Input
-                ref={emailRef}
-                id="email"
-                name="email"
-                type="email"
-                placeholder="athlete@example.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (emailError) setEmailError("");
-                }}
-                onBlur={handleEmailBlur}
-                autoComplete="username"
-                spellCheck={false}
-                enterKeyHint="next"
-                required
-                aria-invalid={emailError ? "true" : "false"}
-                aria-describedby={emailError ? "email-error" : undefined}
-                className="h-11 rounded-[4px] border-input bg-card px-3.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:border-primary"
-              />
-              {emailError && (
-                <p
-                  id="email-error"
-                  className="flex items-center gap-1.5 text-xs font-medium text-destructive"
-                >
-                  <AlertCircle
-                    className="size-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{emailError}</span>
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label
-                htmlFor="password"
-                className="font-mono text-[11px] font-medium tracking-[0.14em] uppercase text-muted-foreground"
-              >
-                Password
-              </Label>
-              <div className="relative">
-                <Input
-                  ref={passwordRef}
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (passwordError) setPasswordError("");
-                  }}
-                  onBlur={handlePasswordBlur}
-                  autoComplete="current-password"
-                  enterKeyHint="done"
-                  required
-                  aria-invalid={passwordError ? "true" : "false"}
-                  aria-describedby={
-                    passwordError ? "password-error" : undefined
-                  }
-                  className="h-11 rounded-[4px] border-input bg-card pr-11 pl-3.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:border-primary"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                  className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-[4px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-4" aria-hidden="true" />
-                  ) : (
-                    <Eye className="size-4" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-              {passwordError && (
-                <p
-                  id="password-error"
-                  className="flex items-center gap-1.5 text-xs font-medium text-destructive"
-                >
-                  <AlertCircle
-                    className="size-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{passwordError}</span>
-                </p>
-              )}
-            </div>
-
-            {submitError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-[4px] border border-destructive/50 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="email" className="text-sm font-medium text-foreground">
+              Email
+            </Label>
+            <Input
+              ref={emailRef}
+              id="email"
+              name="email"
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailError) setEmailError("");
+              }}
+              onBlur={handleEmailBlur}
+              autoComplete="username"
+              spellCheck={false}
+              enterKeyHint="next"
+              required
+              aria-invalid={emailError ? "true" : "false"}
+              aria-describedby={emailError ? "email-error" : undefined}
+              className="h-10 rounded-lg border-input bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground/70"
+            />
+            {emailError && (
+              <p
+                id="email-error"
+                className="flex items-center gap-1.5 text-xs font-medium text-destructive"
               >
                 <AlertCircle
-                  className="mt-0.5 size-4 shrink-0"
+                  className="size-3.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{submitError}</span>
-              </div>
+                <span>{emailError}</span>
+              </p>
             )}
+          </div>
 
-            <Button
-              type="submit"
-              size="lg"
-              className="h-11 w-full rounded-[4px] font-mono text-xs font-bold tracking-[0.14em] uppercase"
-              disabled={isSubmitting || isGuestLoading}
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="password"
+              className="text-sm font-medium text-foreground"
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2
-                    className="size-4 animate-spin"
-                    aria-hidden="true"
-                  />
-                  <span>SIGNING IN…</span>
-                </>
-              ) : (
-                "SIGN IN"
-              )}
-            </Button>
-
-            <div className="relative flex items-center py-2">
-              <div className="grow border-t border-border" />
-              <span className="mx-3 shrink font-mono text-[10px] tracking-[0.16em] uppercase text-muted-foreground">
-                OR INSTANT ACCESS
-              </span>
-              <div className="grow border-t border-border" />
+              Password
+            </Label>
+            <div className="relative">
+              <Input
+                ref={passwordRef}
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (passwordError) setPasswordError("");
+                }}
+                onBlur={handlePasswordBlur}
+                autoComplete="current-password"
+                enterKeyHint="done"
+                required
+                aria-invalid={passwordError ? "true" : "false"}
+                aria-describedby={passwordError ? "password-error" : undefined}
+                className="h-10 rounded-lg border-input bg-card pr-10 pl-3 text-sm text-foreground placeholder:text-muted-foreground/70"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {showPassword ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
+                )}
+              </button>
             </div>
+            {passwordError && (
+              <p
+                id="password-error"
+                className="flex items-center gap-1.5 text-xs font-medium text-destructive"
+              >
+                <AlertCircle
+                  className="size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{passwordError}</span>
+              </p>
+            )}
+          </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              onClick={() => void handleGuestLogin()}
-              disabled={isSubmitting || isGuestLoading}
-              className="h-11 w-full gap-2 rounded-[4px] border-border bg-card font-mono text-xs font-medium tracking-[0.12em] uppercase hover:border-primary/60 hover:bg-secondary"
+          {submitError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs font-medium text-destructive"
             >
-              {isGuestLoading ? (
-                <>
-                  <Loader2
-                    className="size-4 animate-spin text-primary"
-                    aria-hidden="true"
-                  />
-                  <span>STARTING DEMO…</span>
-                </>
-              ) : (
-                <>
-                  <span>CONTINUE AS GUEST — INSTANT DEMO</span>
-                  <ArrowRight
-                    className="size-3.5 text-primary"
-                    aria-hidden="true"
-                  />
-                </>
-              )}
-            </Button>
-          </form>
-        </div>
+              <AlertCircle
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>{submitError}</span>
+            </div>
+          )}
 
-        <div className="mx-auto w-full max-w-md border-t border-border pt-5 text-center">
-          <p className="text-sm text-muted-foreground">
-            New to Form Fitness?{" "}
-            <NavLink
-              to="/signup"
-              state={location.state}
-              className="font-mono text-xs font-bold tracking-[0.1em] uppercase text-primary underline-offset-4 hover:underline"
-            >
-              CREATE ACCOUNT
-            </NavLink>
-          </p>
-        </div>
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full"
+            disabled={isSubmitting || isGuestLoading}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2
+                  className="size-4 animate-spin"
+                  aria-hidden="true"
+                />
+                <span>Signing in…</span>
+              </>
+            ) : (
+              "Sign in"
+            )}
+          </Button>
+
+          <div className="relative flex items-center py-2">
+            <div className="grow border-t border-border" />
+            <span className="mx-3 shrink text-xs text-muted-foreground">
+              or
+            </span>
+            <div className="grow border-t border-border" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => void handleGuestLogin()}
+            disabled={isSubmitting || isGuestLoading}
+            className="w-full"
+          >
+            {isGuestLoading ? (
+              <>
+                <Loader2
+                  className="size-4 animate-spin"
+                  aria-hidden="true"
+                />
+                <span>Starting guest session…</span>
+              </>
+            ) : (
+              "Continue as guest"
+            )}
+          </Button>
+        </form>
+
+        <p className="mt-8 text-center text-sm text-muted-foreground">
+          Don&apos;t have an account?{" "}
+          <NavLink
+            to="/signup"
+            state={location.state}
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            Create account
+          </NavLink>
+        </p>
       </main>
     </div>
   );

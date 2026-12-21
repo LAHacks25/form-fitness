@@ -3,16 +3,16 @@ import { cn } from "@/lib/utils";
 
 interface GradeBadgeProps {
   grade: string;
-  /** Optional visual style; "overlay" uses high-contrast matte carbon surface for video HUD use. */
+  /** Optional visual style; "overlay" uses a quiet translucent surface over live video. */
   variant?: "default" | "overlay";
   className?: string;
 }
 
 /**
  * Grade color & icon mapping (WCAG 1.4.1 — never rely on color alone):
- *   GOOD → Volt Acid Lime (#D4FF00) + CheckCircle2 (with semantic green token)
- *   BAD  → Signal Vermilion (#FF453A) + AlertTriangle (with semantic red token)
- *   else → Neutral Carbon/Steel + Activity (READY / neutral fallback, semantic yellow token)
+ *   GOOD → Soft emerald/lime + CheckCircle2 (with semantic green class)
+ *   BAD  → Soft coral red + AlertTriangle (with semantic red class)
+ *   else → Quiet neutral surface + Activity (READY / neutral fallback, semantic yellow class)
  */
 function getGradeConfig(grade: string, variant: "default" | "overlay") {
   const normalized = grade.trim().toUpperCase();
@@ -20,57 +20,66 @@ function getGradeConfig(grade: string, variant: "default" | "overlay") {
   if (normalized === "GOOD") {
     return {
       label: grade,
+      sentenceCase: true,
       Icon: CheckCircle2,
       colors:
         variant === "overlay"
-          ? "border-[#D4FF00]/75 bg-[#0A0A0B]/92 text-[#D4FF00] accent-green-400"
-          : "border-[#D4FF00]/55 bg-[#D4FF00]/12 text-[#D4FF00] accent-green-400",
+          ? "border-green-500/25 bg-[#0B0B0C]/70 text-emerald-400 backdrop-blur-md"
+          : "border-green-500/20 bg-green-500/10 text-emerald-400",
     };
   }
 
   if (normalized === "BAD") {
     return {
-      label: grade,
+      label: "Check Form",
+      sentenceCase: false,
       Icon: AlertTriangle,
       colors:
         variant === "overlay"
-          ? "border-[#FF453A]/80 bg-[#0A0A0B]/92 text-[#FF453A] accent-red-400"
-          : "border-[#FF453A]/55 bg-[#FF453A]/12 text-[#FF453A] accent-red-400",
+          ? "border-red-500/25 bg-[#0B0B0C]/70 text-red-400 backdrop-blur-md"
+          : "border-red-500/20 bg-red-500/10 text-red-400",
     };
   }
 
   return {
-    label: grade || "READY",
+    label: normalized === "READY" || !grade.trim() ? "Ready" : grade,
+    sentenceCase: false,
     Icon: Activity,
     colors:
       variant === "overlay"
-        ? "border-[#242428] bg-[#0A0A0B]/92 text-[#F4F4F0]/80 accent-yellow-400"
-        : "border-[#242428] bg-[#18181B] text-[#8A8A93] accent-yellow-400",
+        ? "border-white/10 bg-[#0B0B0C]/65 text-foreground/85 backdrop-blur-md accent-yellow-400"
+        : "border-border bg-muted/60 text-muted-foreground accent-yellow-400",
   };
 }
 
 /**
- * GradeBadge — crisp square-bevel monospace telemetry badge with WCAG 1.4.1 icons (UI-08).
+ * GradeBadge — soft minimal badge with WCAG 1.4.1 status icons (UI-08).
  */
 export function GradeBadge({
   grade,
   variant = "default",
   className,
 }: GradeBadgeProps) {
-  const { label, Icon, colors } = getGradeConfig(grade, variant);
+  const { label, sentenceCase, Icon, colors } = getGradeConfig(grade, variant);
 
   return (
     <span
       role="status"
       aria-label={`Form grade: ${label}`}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-sm border px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-widest",
+        "inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-medium",
         colors,
         className
       )}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{label}</span>
+      <span
+        className={cn(
+          sentenceCase && "inline-block lowercase first-letter:uppercase"
+        )}
+      >
+        {label}
+      </span>
     </span>
   );
 }

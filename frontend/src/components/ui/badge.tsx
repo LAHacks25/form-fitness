@@ -5,20 +5,20 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-[3px] border border-transparent px-2 py-0.5 font-mono text-[11px] font-medium tracking-wider uppercase whitespace-nowrap transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/30 [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/30 [&>svg]:pointer-events-none [&>svg]:size-3!",
   {
     variants: {
       variant: {
         default:
-          "bg-primary font-bold text-primary-foreground [a]:hover:bg-[#e2ff4d]",
+          "bg-primary text-primary-foreground [a]:hover:bg-primary/90",
         secondary:
           "border-border bg-secondary text-secondary-foreground [a]:hover:bg-accent",
         destructive:
-          "border-destructive/40 bg-destructive/15 text-destructive focus-visible:ring-destructive/30 [a]:hover:bg-destructive/25",
+          "border-destructive/30 bg-destructive/12 text-destructive focus-visible:ring-destructive/30 [a]:hover:bg-destructive/20",
         outline:
-          "border-border bg-transparent text-foreground [a]:hover:bg-secondary",
-        ghost: "hover:bg-secondary hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border-border bg-transparent text-foreground [a]:hover:bg-white/[0.04]",
+        ghost: "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
+        link: "text-foreground underline-offset-4 hover:underline",
       },
     },
     defaultVariants: {

@@ -1,4 +1,5 @@
-import { Camera, Crosshair, ListChecks } from "lucide-react";
+import { useState } from "react";
+import { Camera, ChevronDown } from "lucide-react";
 import { getExerciseConfig, type ExerciseId } from "@/lib/pose/types";
 import { cn } from "@/lib/utils";
 
@@ -8,53 +9,28 @@ interface ExerciseFormGuideProps {
 }
 
 /**
- * ExerciseFormGuide — flush 3-column hardware hairline specification strip
- * underneath the studio viewport displaying TARGET MUSCLES, CAMERA SETUP,
- * and FORM CHECKPOINTS.
+ * ExerciseFormGuide — calm single-line helper strip below the video frame
+ * displaying camera setup and key form cues, with an optional quiet expand.
  */
 export function ExerciseFormGuide({
   exercise,
   className,
 }: ExerciseFormGuideProps) {
+  const [expanded, setExpanded] = useState(false);
+
   if (!exercise) {
     return (
       <section
         aria-label="Exercise form guide"
         className={cn(
-          "grid grid-cols-1 divide-y divide-border bg-[#121214] md:grid-cols-3 md:divide-x md:divide-y-0",
+          "flex items-center gap-2 px-1 py-1 text-xs text-muted-foreground",
           className
         )}
       >
-        <div className="p-4">
-          <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
-            <Crosshair className="h-3 w-3 text-[#D4FF00]" aria-hidden="true" />
-            <span>TARGET MUSCLES</span>
-          </div>
-          <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]">
-            STANDBY // SELECT MOVEMENT
-          </p>
-        </div>
-
-        <div className="p-4">
-          <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
-            <Camera className="h-3 w-3 text-[#8A8A93]" aria-hidden="true" />
-            <span>CAMERA SETUP</span>
-          </div>
-          <p className="mt-2 font-sans text-xs leading-relaxed text-[#8A8A93]">
-            Choose a movement above to load camera framing and biomechanical
-            alignment rules.
-          </p>
-        </div>
-
-        <div className="p-4">
-          <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
-            <ListChecks className="h-3 w-3 text-[#8A8A93]" aria-hidden="true" />
-            <span>FORM CHECKPOINTS</span>
-          </div>
-          <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]">
-            03 METRICS ARMED ON SELECT
-          </p>
-        </div>
+        <Camera className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+        <span className="truncate">
+          Choose an exercise above to see camera positioning and form cues.
+        </span>
       </section>
     );
   }
@@ -64,60 +40,58 @@ export function ExerciseFormGuide({
   return (
     <section
       aria-label={`${config.label} form guide`}
-      className={cn(
-        "grid grid-cols-1 divide-y divide-border bg-[#121214] md:grid-cols-12 md:divide-x md:divide-y-0",
-        className
-      )}
+      className={cn("px-1 py-1", className)}
     >
-      {/* Column 1: TARGET MUSCLES */}
-      <div className="p-4 md:col-span-3">
-        <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
-          <Crosshair className="h-3 w-3 text-[#D4FF00]" aria-hidden="true" />
-          <span>TARGET MUSCLES</span>
-        </div>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {config.muscles.map((muscle) => (
-            <span
-              key={muscle}
-              className="rounded-sm border border-[#242428] bg-[#18181B] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#F4F4F0]"
-            >
-              {muscle}
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          <Camera
+            className="h-3.5 w-3.5 shrink-0 opacity-70"
+            aria-hidden="true"
+          />
+          <span className="truncate">
+            {config.cameraAngleTip}
+            <span className="mx-1.5 opacity-50" aria-hidden="true">
+              ·
             </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Column 2: CAMERA SETUP */}
-      <div className="p-4 md:col-span-4">
-        <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
-          <Camera className="h-3 w-3 text-[#D4FF00]" aria-hidden="true" />
-          <span>CAMERA SETUP</span>
-        </div>
-        <p className="mt-2 font-sans text-xs leading-relaxed text-[#F4F4F0]/90">
-          {config.cameraAngleTip}
+            {config.shortCue}
+          </span>
         </p>
+
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          <span>{expanded ? "Hide cues" : "Key cues"}</span>
+          <ChevronDown
+            className={cn(
+              "h-3.5 w-3.5 transition-transform duration-200",
+              expanded && "rotate-180"
+            )}
+            aria-hidden="true"
+          />
+        </button>
       </div>
 
-      {/* Column 3: FORM CHECKPOINTS */}
-      <div className="p-4 md:col-span-5">
-        <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
-          <ListChecks className="h-3 w-3 text-[#D4FF00]" aria-hidden="true" />
-          <span>FORM CHECKPOINTS</span>
+      {expanded && (
+        <div className="mt-2.5 rounded-lg border border-border bg-card/60 px-4 py-3 text-xs text-muted-foreground">
+          <ul className="space-y-1.5">
+            {config.formChecklist.map((item) => (
+              <li key={item} className="flex items-start gap-2 leading-relaxed">
+                <span
+                  aria-hidden="true"
+                  className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-muted-foreground/60"
+                />
+                <span className="text-foreground/85">{item}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2.5 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+            Targets: {config.muscles.join(" · ")}
+          </p>
         </div>
-        <ul className="mt-2 space-y-1.5">
-          {config.formChecklist.map((item, idx) => (
-            <li
-              key={item}
-              className="flex items-start gap-2 font-sans text-xs leading-snug text-[#F4F4F0]/90"
-            >
-              <span className="mt-0.5 shrink-0 font-mono text-[10px] font-bold text-[#D4FF00]">
-                {String(idx + 1).padStart(2, "0")}
-              </span>
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      )}
     </section>
   );
 }

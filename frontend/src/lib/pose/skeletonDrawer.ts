@@ -13,7 +13,7 @@ export interface DrawPoseOverlayOptions {
 
 const CONFIDENCE_THRESHOLD = 0.3;
 
-// COCO-17 body skeleton edges (omitting cluttered eye-to-eye lines for machined clarity)
+// COCO-17 body skeleton edges (omitting face lines for minimal clarity)
 const SKELETON_EDGES: readonly [number, number][] = [
   [5, 6],   // shoulders
   [5, 7],   // left upper arm
@@ -29,54 +29,45 @@ const SKELETON_EDGES: readonly [number, number][] = [
   [14, 16], // right shin
 ];
 
-// Primary articulation joints rendered with hollow crosshair target rings
-// (left/right shoulders, elbows, hips, knees)
+// Primary articulation joints rendered slightly larger than secondary joints
 const PRIMARY_JOINTS = new Set<number>([5, 6, 7, 8, 11, 12, 13, 14]);
 
-// Articulation joints checked in priority order when positioning the angle badge
+// Articulation joints checked in priority order when positioning the angle pill
 const ANGLE_ANCHOR_CANDIDATES = [7, 8, 13, 14, 11, 12] as const;
 
 interface Palette {
   stroke: string;
   glow: string;
   glowBlur: number;
-  dotCore: string;
-  badgeBorder: string;
+  dotFill: string;
   badgeText: string;
-  isWarning: boolean;
 }
 
 function getGradePalette(grade: FormGrade): Palette {
   switch (grade) {
     case "GOOD":
       return {
-        stroke: "#D4FF00", // Volt Acid Lime
-        glow: "rgba(212, 255, 0, 0.45)",
-        glowBlur: 6,
-        dotCore: "#F4F4F0",
-        badgeBorder: "#D4FF00",
-        badgeText: "#D4FF00",
-        isWarning: false,
+        stroke: "#B8E600",
+        glow: "rgba(184, 230, 0, 0.25)",
+        glowBlur: 4,
+        dotFill: "#B8E600",
+        badgeText: "#B8E600",
       };
     case "BAD":
       return {
-        stroke: "#FF453A", // Signal Vermilion
-        glow: "rgba(255, 69, 58, 0.45)",
-        glowBlur: 6,
-        dotCore: "#F4F4F0",
-        badgeBorder: "#FF453A",
-        badgeText: "#FF453A",
-        isWarning: true,
+        stroke: "#F87171",
+        glow: "rgba(248, 113, 113, 0.25)",
+        glowBlur: 4,
+        dotFill: "#F87171",
+        badgeText: "#F87171",
       };
     default:
       return {
-        stroke: "rgba(244, 244, 240, 0.85)", // Bone White @ 0.85
-        glow: "rgba(244, 244, 240, 0.2)",
-        glowBlur: 4,
-        dotCore: "#F4F4F0",
-        badgeBorder: "rgba(244, 244, 240, 0.65)",
-        badgeText: "#F4F4F0",
-        isWarning: false,
+        stroke: "rgba(244, 244, 242, 0.8)",
+        glow: "rgba(244, 244, 242, 0.14)",
+        glowBlur: 3,
+        dotFill: "rgba(244, 244, 242, 0.9)",
+        badgeText: "rgba(244, 244, 242, 0.9)",
       };
   }
 }
@@ -104,9 +95,9 @@ function drawRoundedRectPath(
 }
 
 /**
- * Draw machined biomechanical telemetry skeleton overlay aligned 1:1 to an
- * `object-cover` video element. Supports both MediaPipe normalized coordinates
- * and backend MoveNet padded-square coordinates.
+ * Draw a minimal pose skeleton overlay aligned 1:1 to an `object-cover` video
+ * element. Supports both MediaPipe normalized coordinates and backend MoveNet
+ * padded-square coordinates.
  */
 export function drawPoseOverlay(
   ctx: CanvasRenderingContext2D,
@@ -171,16 +162,16 @@ export function drawPoseOverlay(
   const palette = getGradePalette(grade);
   const lineScale = Math.max(
     0.85,
-    Math.min(1.5, Math.min(canvasWidth, canvasHeight) / 480)
+    Math.min(1.4, Math.min(canvasWidth, canvasHeight) / 480)
   );
 
   ctx.save();
-  ctx.lineCap = "butt";
-  ctx.lineJoin = "miter";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
 
-  // Pass 1: Crisp 2.5px biomechanical vector lines with tight 6px telemetry glow
+  // Pass 1: Clean 2px skeleton lines with subtle minimal glow
   ctx.strokeStyle = palette.stroke;
-  ctx.lineWidth = 2.5 * lineScale;
+  ctx.lineWidth = 2 * lineScale;
   ctx.shadowColor = palette.glow;
   ctx.shadowBlur = palette.glowBlur * lineScale;
 
@@ -196,98 +187,25 @@ export function drawPoseOverlay(
     ctx.stroke();
   }
 
-  // Pass 2: Sharp unblurred core reinforcement for precision vector clarity
+  // Pass 2: Small solid joint dots (skip eyes/ears 1..4 to keep face clean)
   ctx.shadowBlur = 0;
-  ctx.lineWidth = 2 * lineScale;
-  for (const [a, b] of SKELETON_EDGES) {
-    const pa = points[a];
-    const pb = points[b];
-    if (pa.conf < CONFIDENCE_THRESHOLD || pb.conf < CONFIDENCE_THRESHOLD) {
-      continue;
-    }
-    ctx.beginPath();
-    ctx.moveTo(pa.x, pa.y);
-    ctx.lineTo(pb.x, pb.y);
-    ctx.stroke();
-  }
-
-  // Pass 3: Machined joint markers (skip eyes/ears 1..4 to keep face clean)
   for (let i = 0; i < 17; i++) {
     if (i >= 1 && i <= 4) continue;
     const p = points[i];
     if (p.conf < CONFIDENCE_THRESHOLD) continue;
 
-    if (PRIMARY_JOINTS.has(i)) {
-      const ringRadius = 7 * lineScale;
-      const tickInner = 5 * lineScale;
-      const tickOuter = 10.5 * lineScale;
-      const coreRadius = 2.2 * lineScale;
+    const radius = (PRIMARY_JOINTS.has(i) ? 3.5 : 2.5) * lineScale;
 
-      // Subtle dark backing inside hollow reticle for contrast on bright scenes
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, ringRadius, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(10, 10, 11, 0.58)";
-      ctx.fill();
-
-      // Hollow target ring
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, ringRadius, 0, Math.PI * 2);
-      ctx.strokeStyle = palette.stroke;
-      ctx.lineWidth = 1.75 * lineScale;
-      ctx.stroke();
-
-      // Warning outer ring marker on BAD form
-      if (palette.isWarning) {
-        ctx.save();
-        ctx.setLineDash([3 * lineScale, 2.5 * lineScale]);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 11 * lineScale, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(255, 69, 58, 0.8)";
-        ctx.lineWidth = 1.25 * lineScale;
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Precision 4-point crosshair ticks
-      ctx.beginPath();
-      ctx.moveTo(p.x - tickOuter, p.y);
-      ctx.lineTo(p.x - tickInner, p.y);
-      ctx.moveTo(p.x + tickInner, p.y);
-      ctx.lineTo(p.x + tickOuter, p.y);
-      ctx.moveTo(p.x, p.y - tickOuter);
-      ctx.lineTo(p.x, p.y - tickInner);
-      ctx.moveTo(p.x, p.y + tickInner);
-      ctx.lineTo(p.x, p.y + tickOuter);
-      ctx.strokeStyle = palette.stroke;
-      ctx.lineWidth = 1.25 * lineScale;
-      ctx.stroke();
-
-      // Solid white center point
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, coreRadius, 0, Math.PI * 2);
-      ctx.fillStyle = palette.dotCore;
-      ctx.fill();
-    } else {
-      // Secondary joints (nose, wrists, ankles): compact machined ring + core
-      const ringRadius = (i === 0 ? 3.5 : 4.2) * lineScale;
-      const coreRadius = (i === 0 ? 1.5 : 1.8) * lineScale;
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, ringRadius, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(10, 10, 11, 0.65)";
-      ctx.fill();
-      ctx.strokeStyle = palette.stroke;
-      ctx.lineWidth = 1.5 * lineScale;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, coreRadius, 0, Math.PI * 2);
-      ctx.fillStyle = palette.dotCore;
-      ctx.fill();
-    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = palette.dotFill;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(11, 11, 12, 0.55)";
+    ctx.lineWidth = 1 * lineScale;
+    ctx.stroke();
   }
 
-  // Pass 4: Sharp 2px dark carbon angle telemetry badge near primary joint
+  // Pass 3: Clean small pill angle readout near primary articulation joint
   if (typeof primaryAngle === "number" && Number.isFinite(primaryAngle)) {
     let bestAnchor: { x: number; y: number; conf: number } | null = null;
     for (const idx of ANGLE_ANCHOR_CANDIDATES) {
@@ -302,39 +220,25 @@ export function drawPoseOverlay(
 
     if (bestAnchor) {
       const label = `${Math.round(primaryAngle)}°`;
-      const fontSize = Math.round(12 * lineScale);
-      ctx.font = `700 ${fontSize}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const fontSize = Math.round(11 * lineScale);
+      ctx.font = `600 ${fontSize}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace`;
       const textWidth = ctx.measureText(label).width;
       const padH = 7 * lineScale;
       const boxW = textWidth + padH * 2;
-      const boxH = 22 * lineScale;
+      const boxH = 20 * lineScale;
 
       const bx = Math.max(
         8,
-        Math.min(canvasWidth - boxW - 8, bestAnchor.x + 15 * lineScale)
+        Math.min(canvasWidth - boxW - 8, bestAnchor.x + 12 * lineScale)
       );
       const by = Math.max(
         8,
         Math.min(canvasHeight - boxH - 8, bestAnchor.y - boxH / 2)
       );
 
-      // Subtle leader line connecting joint reticle edge to telemetry readout
-      const anchorEdgeX = bestAnchor.x + 10 * lineScale;
-      if (bx > anchorEdgeX) {
-        ctx.beginPath();
-        ctx.moveTo(anchorEdgeX, bestAnchor.y);
-        ctx.lineTo(bx, by + boxH / 2);
-        ctx.strokeStyle = palette.badgeBorder;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-
-      drawRoundedRectPath(ctx, bx, by, boxW, boxH, 2 * lineScale);
-      ctx.fillStyle = "#0A0A0B";
+      drawRoundedRectPath(ctx, bx, by, boxW, boxH, boxH / 2);
+      ctx.fillStyle = "rgba(11, 11, 12, 0.72)";
       ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = palette.badgeBorder;
-      ctx.stroke();
 
       ctx.fillStyle = palette.badgeText;
       ctx.textAlign = "center";

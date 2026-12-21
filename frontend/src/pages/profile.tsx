@@ -48,13 +48,13 @@ const CORE_EXERCISES = [
   "Squat",
 ] as const;
 
-const TELEMETRY_PALETTE = ["#D4FF00", "#F4F4F0", "#8A8A93", "#38BDF8"] as const;
+const DONUT_PALETTE = ["#F4F4F2", "#B8E600", "#71717A", "#3F3F46"] as const;
 
 const EXERCISE_COLORS: Record<string, string> = {
-  "Push Up": TELEMETRY_PALETTE[0],
-  "Leg Raise": TELEMETRY_PALETTE[1],
-  "Shoulder Press": TELEMETRY_PALETTE[2],
-  Squat: TELEMETRY_PALETTE[3],
+  "Push Up": DONUT_PALETTE[0],
+  "Leg Raise": DONUT_PALETTE[1],
+  "Shoulder Press": DONUT_PALETTE[2],
+  Squat: DONUT_PALETTE[3],
 };
 
 const IS_JSDOM =
@@ -301,8 +301,7 @@ export default function Profile() {
       percentage:
         breakdownTotal > 0 ? Math.round((reps / breakdownTotal) * 100) : 0,
       color:
-        EXERCISE_COLORS[name] ??
-        TELEMETRY_PALETTE[index % TELEMETRY_PALETTE.length],
+        EXERCISE_COLORS[name] ?? DONUT_PALETTE[index % DONUT_PALETTE.length],
     }));
 
     // Recent 5 sessions (newest first)
@@ -368,22 +367,20 @@ export default function Profile() {
 
   if (loadError) {
     return (
-      <div className="p-4 sm:p-6 max-w-6xl mx-auto">
-        <div className="rounded-sm border border-[#FF453A]/40 bg-[#121214] px-6 py-14 text-center flex flex-col items-center gap-3">
-          <AlertCircle className="size-8 text-[#FF453A]" />
+      <div className="p-6 sm:p-8 max-w-6xl mx-auto">
+        <div className="rounded-xl border border-border bg-card px-6 py-14 text-center flex flex-col items-center gap-3">
+          <AlertCircle className="size-8 text-destructive" />
           <div>
-            <p className="font-heading text-2xl font-bold uppercase tracking-tight text-[#F4F4F0]">
-              {loadError}
-            </p>
-            <p className="font-mono text-xs text-[#8A8A93] mt-1">
-              Retry telemetry fetch to refresh athlete analytics.
+            <p className="text-lg font-semibold text-foreground">{loadError}</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              Retry loading to refresh your profile and workout analytics.
             </p>
           </div>
           <Button
             type="button"
             variant="outline"
             onClick={loadData}
-            className="mt-2 gap-2 rounded-sm border-[#242428] bg-[#0A0A0B] text-[#F4F4F0] hover:border-[#D4FF00] hover:text-[#D4FF00] font-mono text-xs uppercase tracking-wider"
+            className="mt-2 gap-2 rounded-lg border-border bg-secondary text-foreground hover:bg-accent"
           >
             <RotateCcw className="size-3.5" />
             Retry
@@ -394,49 +391,40 @@ export default function Profile() {
   }
 
   return (
-    <div className="space-y-6 p-4 sm:p-6 max-w-6xl mx-auto">
+    <div className="space-y-8 p-6 sm:p-8 max-w-6xl mx-auto">
       {/* Page Title */}
-      <div className="border-b border-[#242428] pb-5">
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#8A8A93]">
-          TELEMETRY // ATHLETE OVERVIEW
-        </p>
-        <h1 className="font-heading text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-[#F4F4F0] mt-1">
-          PERFORMANCE DOSSIER
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+          Profile
         </h1>
-        <p className="font-mono text-xs uppercase tracking-wider text-[#8A8A93] mt-1">
-          VOLUME OUTPUT, MOVEMENT SPLIT &amp; PERSONAL RECORDS
+        <p className="text-sm text-muted-foreground mt-1">
+          Training volume, movement balance, and personal records
         </p>
       </div>
 
-      {/* Flush Athlete Dossier Header */}
+      {/* Quiet Athlete Header */}
       <section
         aria-label="Athlete profile summary"
-        className="relative overflow-hidden border border-[#242428] rounded-sm bg-[#121214] p-6"
+        className="rounded-xl border border-border bg-card p-6"
       >
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-[#D4FF00]"
-          aria-hidden="true"
-        />
-
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4 min-w-0">
-            {/* Square-bevel Volt monogram */}
             <div
-              className="size-16 shrink-0 rounded-sm bg-[#D4FF00] text-[#0A0A0B] font-heading font-extrabold text-3xl tracking-tight flex items-center justify-center select-none"
+              className="size-14 shrink-0 rounded-full border border-border bg-secondary text-foreground font-semibold text-lg tracking-tight flex items-center justify-center select-none"
               aria-hidden="true"
             >
               {isLoading ? "…" : initials}
             </div>
 
-            <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="min-w-0 flex-1 space-y-1">
               {isLoading ? (
                 <>
                   <Skeleton
-                    className="h-7 w-44 rounded-sm bg-[#242428]"
+                    className="h-6 w-40 rounded-md bg-secondary"
                     data-slot="skeleton"
                   />
                   <Skeleton
-                    className="h-4 w-56 rounded-sm bg-[#242428]"
+                    className="h-4 w-52 rounded-md bg-secondary"
                     data-slot="skeleton"
                   />
                 </>
@@ -462,14 +450,14 @@ export default function Profile() {
                         spellCheck={false}
                         maxLength={40}
                         disabled={isSavingName}
-                        className="h-8 w-48 sm:w-56 rounded-sm border-[#242428] bg-[#0A0A0B] font-mono text-xs text-[#F4F4F0] focus-visible:border-[#D4FF00] focus-visible:ring-[#D4FF00]/40"
+                        className="h-8 w-48 sm:w-56 rounded-lg border-input bg-background text-sm text-foreground focus-visible:ring-1 focus-visible:ring-ring"
                         placeholder="Your display name"
                       />
                       <Button
                         type="submit"
                         size="sm"
                         disabled={isSavingName}
-                        className="h-8 gap-1 px-2.5 rounded-sm bg-[#D4FF00] text-[#0A0A0B] hover:bg-[#D4FF00]/90 font-mono text-xs font-bold uppercase tracking-wider"
+                        className="h-8 gap-1.5 px-3 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium"
                       >
                         {isSavingName ? (
                           <Loader2 className="size-3.5 animate-spin" />
@@ -485,14 +473,14 @@ export default function Profile() {
                         onClick={cancelEditingName}
                         disabled={isSavingName}
                         aria-label="Cancel editing display name"
-                        className="h-8 w-8 rounded-sm text-[#8A8A93] hover:text-[#F4F4F0] hover:bg-[#1E1E24]"
+                        className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary"
                       >
                         <X className="size-4" />
                       </Button>
                     </form>
                   ) : (
-                    <div className="flex items-center gap-2 min-w-0">
-                      <h2 className="font-heading text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#F4F4F0] truncate">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <h2 className="text-xl font-semibold tracking-tight text-foreground truncate">
                         {username}
                       </h2>
                       <Button
@@ -502,203 +490,215 @@ export default function Profile() {
                         onClick={startEditingName}
                         aria-label="Edit display name"
                         title="Edit display name"
-                        className="size-7 rounded-sm text-[#8A8A93] hover:text-[#D4FF00] hover:bg-[#0A0A0B] shrink-0"
+                        className="size-7 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary shrink-0"
                       >
                         <Pencil className="size-3.5" />
                       </Button>
                     </div>
                   )}
 
-                  <div className="flex items-center gap-1.5 font-mono text-xs text-[#8A8A93]">
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
                     <Mail className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{email || "Guest Athlete"}</span>
+                    <span className="truncate">{email || "Guest athlete"}</span>
                   </div>
                 </>
               )}
             </div>
           </div>
 
-          {/* Account Mode & Sharp Streak Tags */}
+          {/* Subtle Account Mode & Streak Pills */}
           {!isLoading && (
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-sm border font-mono text-[11px] font-semibold uppercase tracking-wider",
-                  isCloudSynced
-                    ? "border-[#D4FF00]/50 bg-[#D4FF00]/10 text-[#D4FF00]"
-                    : "border-[#242428] bg-[#0A0A0B] text-[#F4F4F0]"
-                )}
-              >
+              <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full border border-border bg-secondary text-xs font-medium text-foreground">
                 {isCloudSynced ? (
-                  <Cloud className="size-3" aria-hidden="true" />
+                  <>
+                    <span
+                      className="size-1.5 rounded-full bg-[#B8E600]"
+                      aria-hidden="true"
+                    />
+                    <Cloud
+                      className="size-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </>
                 ) : (
-                  <Laptop className="size-3 text-[#8A8A93]" aria-hidden="true" />
+                  <Laptop
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 )}
                 {isCloudSynced ? "Cloud Sync" : "Local Mode"}
               </span>
 
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-sm border font-mono text-[11px] font-semibold uppercase tracking-wider tabular-nums",
-                  analytics.activeStreak > 0
-                    ? "border-[#D4FF00]/50 bg-[#D4FF00]/10 text-[#D4FF00]"
-                    : "border-[#242428] bg-[#0A0A0B] text-[#8A8A93]"
-                )}
-              >
-                <Flame className="size-3" aria-hidden="true" />
-                {`STREAK // ${analytics.activeStreak} ${analytics.activeStreak === 1 ? "DAY" : "DAYS"}`}
+              <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full border border-border bg-secondary text-xs font-medium tabular-nums text-muted-foreground">
+                <Flame
+                  className={cn(
+                    "size-3.5",
+                    analytics.activeStreak > 0
+                      ? "text-[#B8E600]"
+                      : "text-muted-foreground"
+                  )}
+                  aria-hidden="true"
+                />
+                <span
+                  className={cn(
+                    analytics.activeStreak > 0 && "text-foreground"
+                  )}
+                >
+                  {analytics.activeStreak} day streak
+                </span>
               </span>
             </div>
           )}
         </div>
       </section>
 
-      {/* Flush 4-Column Metric Ledger */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[#242428] border border-[#242428] rounded-sm overflow-hidden">
-        <div className="bg-[#121214] p-4 sm:p-5 flex flex-col justify-between gap-2">
+      {/* Airy 4-Column Stat Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-xl border border-border bg-card p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#8A8A93]">
+            <span className="text-xs font-medium text-muted-foreground">
               Total Workouts
             </span>
             <Dumbbell
-              className="size-3.5 text-[#D4FF00] shrink-0"
+              className="size-4 text-muted-foreground/70 shrink-0"
               aria-hidden="true"
             />
           </div>
           {isLoading ? (
             <Skeleton
-              className="h-9 w-16 rounded-sm bg-[#242428]"
+              className="h-8 w-16 rounded-md bg-secondary"
               data-slot="skeleton"
             />
           ) : (
             <div>
-              <p className="font-mono text-3xl font-bold tabular-nums text-[#F4F4F0] leading-none">
+              <p className="text-2xl font-mono font-semibold tabular-nums text-foreground leading-none">
                 <AnimatedCounter value={analytics.totalWorkouts} />
               </p>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-[#8A8A93] mt-2">
-                LOGGED SESSIONS
+              <p className="text-xs text-muted-foreground mt-2">
+                Logged sessions
               </p>
             </div>
           )}
         </div>
 
-        <div className="bg-[#121214] p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div className="rounded-xl border border-border bg-card p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#8A8A93]">
+            <span className="text-xs font-medium text-muted-foreground">
               Total Reps
             </span>
             <Flame
-              className="size-3.5 text-[#D4FF00] shrink-0"
+              className="size-4 text-muted-foreground/70 shrink-0"
               aria-hidden="true"
             />
           </div>
           {isLoading ? (
             <Skeleton
-              className="h-9 w-24 rounded-sm bg-[#242428]"
+              className="h-8 w-24 rounded-md bg-secondary"
               data-slot="skeleton"
             />
           ) : (
             <div>
-              <p className="font-mono text-3xl font-bold tabular-nums text-[#D4FF00] leading-none">
+              <p className="text-2xl font-mono font-semibold tabular-nums text-foreground leading-none">
                 <AnimatedCounter value={analytics.totalReps} />
               </p>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-[#8A8A93] mt-2">
-                ALL-TIME VOLUME
+              <p className="text-xs text-muted-foreground mt-2">
+                All-time volume
               </p>
             </div>
           )}
         </div>
 
-        <div className="bg-[#121214] p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div className="rounded-xl border border-border bg-card p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#8A8A93]">
+            <span className="text-xs font-medium text-muted-foreground">
               Active Streak
             </span>
             <Zap
-              className="size-3.5 text-[#D4FF00] shrink-0"
+              className="size-4 text-muted-foreground/70 shrink-0"
               aria-hidden="true"
             />
           </div>
           {isLoading ? (
             <Skeleton
-              className="h-9 w-20 rounded-sm bg-[#242428]"
+              className="h-8 w-20 rounded-md bg-secondary"
               data-slot="skeleton"
             />
           ) : (
             <div>
-              <p className="font-mono text-3xl font-bold tabular-nums text-[#F4F4F0] leading-none">
+              <p className="text-2xl font-mono font-semibold tabular-nums text-foreground leading-none">
                 <AnimatedCounter value={analytics.activeStreak} />
-                <span className="font-mono text-xs font-medium uppercase text-[#8A8A93] ml-1.5">
+                <span className="text-xs font-sans font-normal text-muted-foreground ml-1.5">
                   {analytics.activeStreak === 1 ? "day" : "days"}
                 </span>
               </p>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-[#8A8A93] mt-2 tabular-nums">
-                BEST // {analytics.longestStreak}{" "}
-                {analytics.longestStreak === 1 ? "DAY" : "DAYS"}
+              <p className="text-xs text-muted-foreground mt-2 tabular-nums">
+                Best: {analytics.longestStreak}{" "}
+                {analytics.longestStreak === 1 ? "day" : "days"}
               </p>
             </div>
           )}
         </div>
 
-        <div className="bg-[#121214] p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div className="rounded-xl border border-border bg-card p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#8A8A93]">
+            <span className="text-xs font-medium text-muted-foreground">
               Avg / Session
             </span>
             <TrendingUp
-              className="size-3.5 text-[#8A8A93] shrink-0"
+              className="size-4 text-muted-foreground/70 shrink-0"
               aria-hidden="true"
             />
           </div>
           {isLoading ? (
             <Skeleton
-              className="h-9 w-16 rounded-sm bg-[#242428]"
+              className="h-8 w-16 rounded-md bg-secondary"
               data-slot="skeleton"
             />
           ) : (
             <div>
-              <p className="font-mono text-3xl font-bold tabular-nums text-[#F4F4F0] leading-none">
+              <p className="text-2xl font-mono font-semibold tabular-nums text-foreground leading-none">
                 <AnimatedCounter value={analytics.avgRepsPerSession} />
               </p>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-[#8A8A93] mt-2">
-                VOLUME INTENSITY
+              <p className="text-xs text-muted-foreground mt-2">
+                Reps per workout
               </p>
             </div>
           )}
         </div>
       </div>
 
-      {/* Flush 2-Column Recharts Telemetry Grid (7 / 5 split) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-px bg-[#242428] border border-[#242428] rounded-sm overflow-hidden">
+      {/* Clean 2-Column Recharts Analytics Row (7 / 5 split) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left 7 Cols — Recent Volume BarChart */}
-        <section className="lg:col-span-7 bg-[#121214] p-5 sm:p-6 flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-2 border-b border-[#242428] pb-3">
+        <section className="lg:col-span-7 rounded-xl border border-border bg-card p-6 flex flex-col gap-5">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="font-heading text-xl font-bold uppercase tracking-tight text-[#F4F4F0]">
-                RECENT VOLUME
+              <h2 className="text-base font-semibold text-foreground">
+                Recent Volume
               </h2>
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]">
-                SESSION REP OUTPUT // LATEST 8 ENTRIES
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Rep output across your latest 8 sessions
               </p>
             </div>
             <BarChart3
-              className="size-4 text-[#D4FF00] shrink-0 mt-0.5"
+              className="size-4 text-muted-foreground/70 shrink-0 mt-0.5"
               aria-hidden="true"
             />
           </div>
 
           {isLoading ? (
             <Skeleton
-              className="h-[250px] w-full rounded-sm bg-[#242428]"
+              className="h-[250px] w-full rounded-lg bg-secondary"
               data-slot="skeleton"
             />
           ) : analytics.recentVolumeData.length === 0 ? (
-            <div className="flex h-[250px] flex-col items-center justify-center rounded-sm border border-dashed border-[#242428] bg-[#0A0A0B] text-center px-4">
-              <p className="font-heading text-lg font-bold uppercase tracking-tight text-[#F4F4F0]">
+            <div className="flex h-[250px] flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/40 text-center px-4">
+              <p className="text-sm font-medium text-foreground">
                 No volume data yet
               </p>
-              <p className="font-mono text-xs text-[#8A8A93] mt-1">
-                Log workouts to visualize session-by-session output.
+              <p className="text-xs text-muted-foreground mt-1">
+                Log workouts to visualize session-by-session rep volume.
               </p>
             </div>
           ) : (
@@ -708,21 +708,24 @@ export default function Profile() {
                   data={analytics.recentVolumeData}
                   margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
                 >
-                  <CartesianGrid stroke="#242428" vertical={false} />
+                  <CartesianGrid
+                    stroke="rgba(255,255,255,0.06)"
+                    vertical={false}
+                  />
                   <XAxis
                     dataKey="name"
                     tick={{
-                      fill: "#8A8A93",
+                      fill: "#92929C",
                       fontSize: 11,
                       fontFamily:
-                        '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
+                        '"Inter", ui-sans-serif, system-ui, sans-serif',
                     }}
-                    axisLine={{ stroke: "#242428" }}
+                    axisLine={{ stroke: "rgba(255,255,255,0.06)" }}
                     tickLine={false}
                   />
                   <YAxis
                     tick={{
-                      fill: "#8A8A93",
+                      fill: "#92929C",
                       fontSize: 11,
                       fontFamily:
                         '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
@@ -732,69 +735,77 @@ export default function Profile() {
                     allowDecimals={false}
                   />
                   <RechartsTooltip
-                    cursor={{ fill: "rgba(212, 255, 0, 0.06)" }}
+                    cursor={{ fill: "rgba(255, 255, 255, 0.04)" }}
                     contentStyle={{
-                      backgroundColor: "#0A0A0B",
-                      border: "1px solid #242428",
-                      borderRadius: "2px",
-                      color: "#F4F4F0",
-                      fontFamily:
-                        '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
-                      fontSize: "11px",
+                      backgroundColor: "#161619",
+                      border: "1px solid rgba(255, 255, 255, 0.08)",
+                      borderRadius: "8px",
+                      color: "#F4F4F2",
+                      fontSize: "12px",
                     }}
-                    itemStyle={{ color: "#D4FF00" }}
-                    labelStyle={{ color: "#8A8A93", marginBottom: "4px" }}
+                    itemStyle={{ color: "#F4F4F2" }}
+                    labelStyle={{ color: "#92929C", marginBottom: "4px" }}
                     labelFormatter={(_label, payload) => {
                       const item = payload?.[0]?.payload as
                         | { title?: string; fullDate?: string }
                         | undefined;
                       return item
-                        ? `${item.title} // ${item.fullDate}`
+                        ? `${item.title} · ${item.fullDate}`
                         : String(_label ?? "");
                     }}
-                    formatter={(value) => [`${value} REPS`, "VOLUME"]}
+                    formatter={(value) => [`${value} reps`, "Volume"]}
                   />
                   <Bar
                     dataKey="reps"
-                    fill="#D4FF00"
-                    radius={[2, 2, 0, 0]}
-                    maxBarSize={40}
-                  />
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={36}
+                  >
+                    {analytics.recentVolumeData.map((entry, idx) => (
+                      <Cell
+                        key={`${entry.name}-${idx}`}
+                        fill={
+                          idx === analytics.recentVolumeData.length - 1
+                            ? "#B8E600"
+                            : "#E4E4E7"
+                        }
+                      />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
         </section>
 
-        {/* Right 5 Cols — Movement Split Donut */}
-        <section className="lg:col-span-5 bg-[#121214] p-5 sm:p-6 flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-2 border-b border-[#242428] pb-3">
+        {/* Right 5 Cols — Exercise Breakdown Donut */}
+        <section className="lg:col-span-5 rounded-xl border border-border bg-card p-6 flex flex-col gap-5">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="font-heading text-xl font-bold uppercase tracking-tight text-[#F4F4F0]">
-                MOVEMENT SPLIT
+              <h2 className="text-base font-semibold text-foreground">
+                Exercise Breakdown
               </h2>
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]">
-                VOLUME SHARE BY EXERCISE
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Volume share by movement
               </p>
             </div>
             <PieChartIcon
-              className="size-4 text-[#8A8A93] shrink-0 mt-0.5"
+              className="size-4 text-muted-foreground/70 shrink-0 mt-0.5"
               aria-hidden="true"
             />
           </div>
 
           {isLoading ? (
             <Skeleton
-              className="h-[250px] w-full rounded-sm bg-[#242428]"
+              className="h-[250px] w-full rounded-lg bg-secondary"
               data-slot="skeleton"
             />
           ) : analytics.exerciseBreakdown.length === 0 ? (
-            <div className="flex h-[250px] flex-col items-center justify-center rounded-sm border border-dashed border-[#242428] bg-[#0A0A0B] text-center px-4">
-              <p className="font-heading text-lg font-bold uppercase tracking-tight text-[#F4F4F0]">
+            <div className="flex h-[250px] flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/40 text-center px-4">
+              <p className="text-sm font-medium text-foreground">
                 No exercises logged yet
               </p>
-              <p className="font-mono text-xs text-[#8A8A93] mt-1">
-                Complete movements to generate your split telemetry.
+              <p className="text-xs text-muted-foreground mt-1">
+                Complete movements to view your exercise split.
               </p>
             </div>
           ) : (
@@ -808,10 +819,10 @@ export default function Profile() {
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={46}
+                      innerRadius={48}
                       outerRadius={72}
                       paddingAngle={2}
-                      stroke="#121214"
+                      stroke="#131315"
                       strokeWidth={2}
                     >
                       {analytics.exerciseBreakdown.map((entry) => (
@@ -820,46 +831,44 @@ export default function Profile() {
                     </Pie>
                     <RechartsTooltip
                       contentStyle={{
-                        backgroundColor: "#0A0A0B",
-                        border: "1px solid #242428",
-                        borderRadius: "2px",
-                        color: "#F4F4F0",
-                        fontFamily:
-                          '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
-                        fontSize: "11px",
+                        backgroundColor: "#161619",
+                        border: "1px solid rgba(255, 255, 255, 0.08)",
+                        borderRadius: "8px",
+                        color: "#F4F4F2",
+                        fontSize: "12px",
                       }}
-                      itemStyle={{ color: "#F4F4F0" }}
+                      itemStyle={{ color: "#F4F4F2" }}
                       formatter={(value, name) => [
-                        `${value} REPS`,
-                        String(name).toUpperCase(),
+                        `${value} reps`,
+                        String(name),
                       ]}
                     />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
 
-              {/* Crisp Monospace Percentage Legend */}
-              <ul className="divide-y divide-[#242428] border border-[#242428] rounded-sm bg-[#0A0A0B]">
+              {/* Clean Legend */}
+              <ul className="divide-y divide-border">
                 {analytics.exerciseBreakdown.map((entry) => (
                   <li
                     key={entry.name}
-                    className="flex items-center justify-between gap-2 px-3 py-2 font-mono text-xs"
+                    className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className="size-2 shrink-0"
+                        className="size-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: entry.color }}
                         aria-hidden="true"
                       />
-                      <span className="truncate uppercase text-[#F4F4F0]">
+                      <span className="truncate font-medium text-foreground">
                         {entry.name}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
-                      <span className="text-[11px] text-[#8A8A93]">
+                    <div className="flex items-center gap-3 shrink-0 font-mono tabular-nums">
+                      <span className="text-muted-foreground">
                         {entry.reps.toLocaleString()}
                       </span>
-                      <span className="font-bold text-[#F4F4F0] w-9 text-right">
+                      <span className="font-medium text-foreground w-9 text-right">
                         {entry.percentage}%
                       </span>
                     </div>
@@ -871,143 +880,139 @@ export default function Profile() {
         </section>
       </div>
 
-      {/* Flush 2-Column Personal Bests & Recent Sessions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-px bg-[#242428] border border-[#242428] rounded-sm overflow-hidden">
+      {/* Clean 2-Column Bottom Cards: Personal Bests & Recent Sessions */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Personal Bests */}
-        <section className="bg-[#121214] p-5 sm:p-6 flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-2 border-b border-[#242428] pb-3">
+        <section className="rounded-xl border border-border bg-card p-6 flex flex-col gap-4">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="font-heading text-xl font-bold uppercase tracking-tight text-[#F4F4F0]">
-                PERSONAL BESTS
+              <h2 className="text-base font-semibold text-foreground">
+                Personal Bests
               </h2>
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]">
-                SINGLE-SESSION PEAK VOLUME PER MOVEMENT
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Single-session peak reps per exercise
               </p>
             </div>
             <Trophy
-              className="size-4 text-[#D4FF00] shrink-0 mt-0.5"
+              className="size-4 text-muted-foreground/70 shrink-0 mt-0.5"
               aria-hidden="true"
             />
           </div>
 
           {isLoading ? (
-            <div className="grid grid-cols-2 gap-px bg-[#242428] border border-[#242428] rounded-sm overflow-hidden">
+            <div className="divide-y divide-border">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="bg-[#0A0A0B] p-4">
+                <div key={i} className="py-3">
                   <Skeleton
-                    className="h-16 w-full rounded-sm bg-[#242428]"
+                    className="h-9 w-full rounded-md bg-secondary"
                     data-slot="skeleton"
                   />
                 </div>
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-px bg-[#242428] border border-[#242428] rounded-sm overflow-hidden">
+            <ul className="divide-y divide-border">
               {CORE_EXERCISES.map((exName) => {
                 const best = analytics.personalBests[exName];
                 const accentColor =
-                  EXERCISE_COLORS[exName] ?? TELEMETRY_PALETTE[0];
+                  EXERCISE_COLORS[exName] ?? DONUT_PALETTE[0];
                 return (
-                  <div
+                  <li
                     key={exName}
-                    className="bg-[#0A0A0B] p-4 flex flex-col justify-between gap-2.5"
+                    className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className="size-2 shrink-0"
+                        className="size-2 rounded-full shrink-0"
                         style={{ backgroundColor: accentColor }}
                         aria-hidden="true"
                       />
-                      <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#8A8A93] truncate">
-                        {exName}
-                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">
+                          {exName}
+                        </p>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {best ? formatFullDate(best.date) : "No record yet"}
+                        </p>
+                      </div>
                     </div>
 
                     {best ? (
-                      <div className="space-y-1.5">
-                        <span className="inline-flex items-center rounded-sm border border-[#D4FF00]/40 bg-[#D4FF00]/10 px-2 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-[#D4FF00] tabular-nums">
-                          PB // {best.reps} REPS
-                        </span>
-                        <p className="font-mono text-[10px] uppercase tracking-wider text-[#8A8A93] tabular-nums">
-                          {formatFullDate(best.date)}
-                        </p>
-                      </div>
+                      <span className="shrink-0 rounded-full border border-border bg-secondary px-3 py-1 font-mono text-xs font-medium tabular-nums text-foreground">
+                        {best.reps.toLocaleString()} reps
+                      </span>
                     ) : (
-                      <div className="space-y-1">
-                        <p className="font-mono text-xl font-bold text-[#8A8A93]">
-                          —
-                        </p>
-                        <p className="font-mono text-[10px] uppercase tracking-wider text-[#8A8A93]">
-                          NO RECORD YET
-                        </p>
-                      </div>
+                      <span className="shrink-0 font-mono text-sm text-muted-foreground">
+                        —
+                      </span>
                     )}
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </section>
 
-        {/* Recent 5 Sessions */}
-        <section className="bg-[#121214] p-5 sm:p-6 flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-2 border-b border-[#242428] pb-3">
+        {/* Recent Sessions */}
+        <section className="rounded-xl border border-border bg-card p-6 flex flex-col gap-4">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="font-heading text-xl font-bold uppercase tracking-tight text-[#F4F4F0]">
-                RECENT SESSIONS
+              <h2 className="text-base font-semibold text-foreground">
+                Recent Sessions
               </h2>
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]">
-                LATEST 5 ENTRIES // CHRONOLOGICAL
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Latest 5 logged workouts
               </p>
             </div>
             <Calendar
-              className="size-4 text-[#8A8A93] shrink-0 mt-0.5"
+              className="size-4 text-muted-foreground/70 shrink-0 mt-0.5"
               aria-hidden="true"
             />
           </div>
 
           {isLoading ? (
-            <div className="divide-y divide-[#242428] border border-[#242428] rounded-sm bg-[#0A0A0B]">
+            <div className="divide-y divide-border">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="px-4 py-3">
+                <div key={i} className="py-3">
                   <Skeleton
-                    className="h-9 w-full rounded-sm bg-[#242428]"
+                    className="h-9 w-full rounded-md bg-secondary"
                     data-slot="skeleton"
                   />
                 </div>
               ))}
             </div>
           ) : analytics.recentSessions.length === 0 ? (
-            <div className="flex h-44 flex-col items-center justify-center rounded-sm border border-dashed border-[#242428] bg-[#0A0A0B] text-center px-4">
-              <p className="font-heading text-lg font-bold uppercase tracking-tight text-[#F4F4F0]">
+            <div className="flex h-44 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/40 text-center px-4">
+              <p className="text-sm font-medium text-foreground">
                 No recent sessions
               </p>
-              <p className="font-mono text-xs text-[#8A8A93] mt-1">
-                Log a session in Training Log or Live Trainer to populate your
-                dossier.
+              <p className="text-xs text-muted-foreground mt-1">
+                Log a workout or finish a live session to see it here.
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-[#242428] border border-[#242428] rounded-sm bg-[#0A0A0B]">
+            <ul className="divide-y divide-border">
               {analytics.recentSessions.map((session) => {
                 const reps = getWorkoutTotalReps(session);
                 return (
                   <li
                     key={session.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[#16161A] transition-colors"
+                    className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#F4F4F0] truncate">
+                      <p className="text-sm font-medium text-foreground truncate">
                         {session.title}
                       </p>
-                      <p className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93] tabular-nums mt-0.5">
-                        {formatFullDate(session.date)} //{" "}
+                      <p className="text-xs text-muted-foreground tabular-nums mt-0.5">
+                        {formatFullDate(session.date)} ·{" "}
                         {session.exercises.length}{" "}
-                        {session.exercises.length === 1 ? "EX" : "EX"}
+                        {session.exercises.length === 1
+                          ? "exercise"
+                          : "exercises"}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-sm border border-[#242428] bg-[#121214] px-2.5 py-1 font-mono text-xs font-bold uppercase tracking-wider tabular-nums text-[#D4FF00]">
-                      {reps.toLocaleString()} REPS
+                    <span className="shrink-0 rounded-full border border-border bg-secondary px-3 py-1 font-mono text-xs font-medium tabular-nums text-foreground">
+                      {reps.toLocaleString()} reps
                     </span>
                   </li>
                 );

@@ -9,6 +9,8 @@ import Profile from "../profile";
 const mockGetProfile = vi.fn();
 const mockUpdateProfile = vi.fn();
 const mockWorkoutsList = vi.fn();
+const mockLoadReplaysFromVault = vi.fn();
+const mockDeleteReplayFromVault = vi.fn();
 
 vi.mock("@/lib/api", () => ({
   api: {
@@ -20,6 +22,13 @@ vi.mock("@/lib/api", () => ({
       list: (...args: unknown[]) => mockWorkoutsList(...args),
     },
   },
+}));
+
+vi.mock("@/lib/pose/replayStorage", () => ({
+  loadReplaysFromVault: (...args: unknown[]) =>
+    mockLoadReplaysFromVault(...args),
+  deleteReplayFromVault: (...args: unknown[]) =>
+    mockDeleteReplayFromVault(...args),
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({
@@ -52,6 +61,10 @@ beforeEach(() => {
   mockGetProfile.mockReset();
   mockUpdateProfile.mockReset();
   mockWorkoutsList.mockReset();
+  mockLoadReplaysFromVault.mockReset();
+  mockDeleteReplayFromVault.mockReset();
+  mockLoadReplaysFromVault.mockResolvedValue([]);
+  mockDeleteReplayFromVault.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -164,5 +177,101 @@ describe("Profile page — Skeleton to Analytics loading (D-13, UI-12)", () => {
     await waitFor(() => {
       expect(screen.getByText("Recovered User")).toBeInTheDocument();
     });
+  });
+
+  it("renders empty states for Form Quality Trend and Saved Form Replays with Dashboard link", async () => {
+    mockGetProfile.mockResolvedValue({
+      email: "test@example.com",
+      username: "Alex",
+    });
+    mockWorkoutsList.mockResolvedValue([]);
+    mockLoadReplaysFromVault.mockResolvedValue([]);
+
+    render(<Profile />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Form Quality Trend")).toBeInTheDocument();
+      expect(screen.getByText("Saved Form Replays")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("No form sessions saved yet")).toBeInTheDocument();
+    expect(screen.getByText("No saved replays")).toBeInTheDocument();
+
+    const dashboardLinks = screen.getAllByRole("link", {
+      name: /dashboard|open coaching studio/i,
+    });
+    expect(dashboardLinks.length).toBeGreaterThanOrEqual(2);
+    expect(dashboardLinks[0].getAttribute("href")).toBe("/dashboard");
+  });
+
+  it("loads saved form replays, displays average form score, and deletes a replay cleanly", async () => {
+    const user = userEvent.setup();
+    mockGetProfile.mockResolvedValue({
+      email: "test@example.com",
+      username: "Alex",
+    });
+    mockWorkoutsList.mockResolvedValue([]);
+    mockLoadReplaysFromVault.mockResolvedValue([
+      {
+        id: "vault-2",
+        source: "recorded",
+        exercise: "squats",
+        videoUrl: "blob:https://formfitness.local/vault-2",
+        fileName: "squats.webm",
+        durationSec: 15,
+        videoWidth: 1280,
+        videoHeight: 720,
+        mirrored: true,
+        createdAt: "2026-12-21T14:00:00.000Z",
+        totalReps: 8,
+        goodReps: 7,
+        accuracy: 88,
+        samples: [],
+        repEvents: [],
+        topCues: [],
+      },
+      {
+        id: "vault-1",
+        source: "uploaded",
+        exercise: "pushups",
+        videoUrl: "blob:https://formfitness.local/vault-1",
+        fileName: "pushups.mp4",
+        durationSec: 12,
+        videoWidth: 1280,
+        videoHeight: 720,
+        mirrored: false,
+        createdAt: "2026-12-19T09:00:00.000Z",
+        totalReps: 10,
+        goodReps: 7,
+        accuracy: 72,
+        samples: [],
+        repEvents: [],
+        topCues: [],
+      },
+    ]);
+
+    render(<Profile />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Squats")).toBeInTheDocument();
+      expect(screen.getByText("Pushups")).toBeInTheDocument();
+    });
+
+    // Average of 88% and 72% = 80%
+    expect(screen.getByText("80%")).toBeInTheDocument();
+    expect(screen.getByText("88%")).toBeInTheDocument();
+    expect(screen.getByText("72%")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /delete squats replay/i })
+    );
+
+    await waitFor(() => {
+      expect(mockDeleteReplayFromVault).toHaveBeenCalledWith("vault-2");
+      expect(screen.queryByText("Squats")).not.toBeInTheDocument();
+    });
+
+    // Remaining replay (Pushups, 72%) updates average form score to 72%
+    expect(screen.getAllByText("72%").length).toBeGreaterThanOrEqual(2);
   });
 });

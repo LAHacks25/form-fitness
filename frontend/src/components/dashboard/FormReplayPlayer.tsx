@@ -10,16 +10,20 @@ import {
 import {
   AlertTriangle,
   Camera,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   Eye,
   EyeOff,
+  HardDrive,
   Loader2,
   Pause,
   Play,
   RefreshCw,
   RotateCcw,
   Save,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +48,8 @@ export interface FormReplayPlayerProps {
   onUploadAnother?: () => void;
   onReanalyze?: () => void;
   canReanalyze?: boolean;
+  onDeleteReplay?: (id: string) => void;
+  isSavedInVault?: boolean;
   className?: string;
 }
 
@@ -134,6 +140,42 @@ function getSegmentColorClass(grade: FormGrade): string {
   return "bg-[#3F3F46]";
 }
 
+function buildFormReportText(
+  session: ReplaySession,
+  exerciseLabel: string
+): string {
+  const roundedAccuracy = Math.max(
+    0,
+    Math.min(100, Math.round(session.accuracy))
+  );
+  const lines: string[] = [
+    `Form Fitness Report — ${exerciseLabel}`,
+    `Reps: ${session.totalReps} | Good reps: ${session.goodReps} | Form score: ${roundedAccuracy}%`,
+  ];
+
+  if (session.repEvents.length > 0) {
+    lines.push("");
+    lines.push("Rep breakdown:");
+    for (const rep of session.repEvents) {
+      const status = rep.good ? "Good" : "Needs work";
+      const cueSuffix = rep.feedback ? ` — ${rep.feedback}` : "";
+      lines.push(
+        `- Rep ${rep.repNumber} (${formatTime(rep.timeSec)}): ${status}${cueSuffix}`
+      );
+    }
+  }
+
+  if (session.topCues.length > 0) {
+    lines.push("");
+    lines.push("Top coaching cues:");
+    for (const cue of session.topCues) {
+      lines.push(`- ${cue}`);
+    }
+  }
+
+  return lines.join("\n");
+}
+
 /**
  * FormReplayPlayer — Interactive workout video replay player with synchronized
  * pose skeleton overlay, color-coded form quality timeline, clickable rep
@@ -148,6 +190,8 @@ export function FormReplayPlayer({
   onUploadAnother,
   onReanalyze,
   canReanalyze = false,
+  onDeleteReplay,
+  isSavedInVault = false,
   className,
 }: FormReplayPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -155,6 +199,7 @@ export function FormReplayPlayer({
   const [videoDuration, setVideoDuration] = useState<number>(session.durationSec);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [showOverlay, setShowOverlay] = useState(true);
+  const [copiedReport, setCopiedReport] = useState(false);
   const [activeSample, setActiveSample] = useState<FormTimelineSample | null>(
     () => findSampleAtTime(session.samples, 0)
   );
@@ -162,6 +207,7 @@ export function FormReplayPlayer({
   const videoRef = useRef<HTMLVideoElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const rafIdRef = useRef<number | null>(null);
+  const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeSampleRef = useRef<FormTimelineSample | null>(activeSample);
   const showOverlayRef = useRef<boolean>(showOverlay);
 
@@ -232,6 +278,11 @@ export function FormReplayPlayer({
     setCurrentTime(0);
     setVideoDuration(session.durationSec);
     setPlaybackRate(1);
+    setCopiedReport(false);
+    if (copiedTimeoutRef.current !== null) {
+      clearTimeout(copiedTimeoutRef.current);
+      copiedTimeoutRef.current = null;
+    }
     const initial = findSampleAtTime(session.samples, 0);
     activeSampleRef.current = initial;
     setActiveSample(initial);
@@ -374,6 +425,59 @@ export function FormReplayPlayer({
     setCurrentTime(video.currentTime);
     renderAtTime(video.currentTime);
   }, [renderAtTime]);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimeoutRef.current !== null) {
+        clearTimeout(copiedTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyReport = useCallback(async () => {
+    const reportText = buildFormReportText(session, exerciseConfig.label);
+    let copied = false;
+
+    try {
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.writeText === "function"
+      ) {
+        await navigator.clipboard.writeText(reportText);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied && typeof document !== "undefined") {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = reportText;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      setCopiedReport(true);
+      if (copiedTimeoutRef.current !== null) {
+        clearTimeout(copiedTimeoutRef.current);
+      }
+      copiedTimeoutRef.current = setTimeout(() => {
+        setCopiedReport(false);
+        copiedTimeoutRef.current = null;
+      }, 2000);
+    }
+  }, [session, exerciseConfig.label]);
 
   const roundedAccuracy = Math.max(
     0,
@@ -644,6 +748,19 @@ export function FormReplayPlayer({
                 <span>Live Camera</span>
               </Button>
             )}
+
+            {onDeleteReplay && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onDeleteReplay(session.id)}
+                className="h-8 gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Delete</span>
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -710,39 +827,70 @@ export function FormReplayPlayer({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-medium text-foreground">
-              Form assessment
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-medium text-foreground">
+                Form assessment
+              </h3>
+              {isSavedInVault && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/70 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  <HardDrive
+                    className="h-3 w-3 text-[#B8E600]"
+                    aria-hidden="true"
+                  />
+                  <span>Saved locally</span>
+                </span>
+              )}
+            </div>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {exerciseConfig.label} · {formatTime(effectiveDuration)} clip
             </p>
           </div>
 
-          {onSaveToLog && (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="default"
-              size="default"
-              disabled={isSaving || isSaved}
-              onClick={() => void onSaveToLog(session)}
-              className="h-9 gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCopyReport()}
+              className="h-9 gap-1.5 rounded-lg border-border px-3 text-xs font-medium text-foreground hover:border-white/15 hover:bg-white/[0.04]"
             >
-              {isSaving ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : isSaved ? (
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              {copiedReport ? (
+                <Check
+                  className="h-3.5 w-3.5 text-[#B8E600]"
+                  aria-hidden="true"
+                />
               ) : (
-                <Save className="h-4 w-4" aria-hidden="true" />
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>
-                {isSaved
-                  ? "Saved to Workout Log"
-                  : isSaving
-                    ? "Saving…"
-                    : "Save to Workout Log"}
-              </span>
+              <span>{copiedReport ? "Copied" : "Copy Report"}</span>
             </Button>
-          )}
+
+            {onSaveToLog && (
+              <Button
+                type="button"
+                variant="default"
+                size="default"
+                disabled={isSaving || isSaved}
+                onClick={() => void onSaveToLog(session)}
+                className="h-9 gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              >
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : isSaved ? (
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>
+                  {isSaved
+                    ? "Saved to Workout Log"
+                    : isSaving
+                      ? "Saving…"
+                      : "Save to Workout Log"}
+                </span>
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* 3 Clean Summary Stats */}

@@ -1,8 +1,16 @@
-import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  type FormEvent,
+  type ChangeEvent,
+} from "react";
 import NumberFlow from "@number-flow/react";
 import { toast } from "sonner";
 import {
   Plus,
+  Minus,
   Search,
   Pencil,
   Trash2,
@@ -16,9 +24,27 @@ import {
   ChevronDown,
   AlertCircle,
   RotateCcw,
+  Download,
+  Upload,
+  FileSpreadsheet,
+  FileJson,
+  Target,
 } from "lucide-react";
 
 import { api, type Workout } from "@/lib/api";
+import {
+  WORKOUT_TEMPLATES,
+  MIN_WEEKLY_GOAL,
+  MAX_WEEKLY_GOAL,
+  computeWeeklyProgress,
+  downloadTextFile,
+  getWeeklyGoal,
+  parseJsonBackup,
+  setWeeklyGoal,
+  workoutsToCsv,
+  workoutsToJsonBackup,
+  type WorkoutTemplate,
+} from "@/lib/dataPortability";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -138,6 +164,18 @@ function formatReadableDate(dateStr: string): string {
   });
 }
 
+async function readFileAsText(file: File): Promise<string> {
+  if (typeof file.text === "function") {
+    return file.text();
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Could not read selected file."));
+    reader.readAsText(file);
+  });
+}
+
 export default function WorkoutLogger() {
   const [workouts, setWorkouts] = useState<WorkoutItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -162,6 +200,41 @@ export default function WorkoutLogger() {
   const [exercisesError, setExercisesError] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
+  // Weekly goal & data portability state
+  const [weeklyGoal, setWeeklyGoalState] = useState<number>(() =>
+    getWeeklyGoal()
+  );
+  const [dataMenuOpen, setDataMenuOpen] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const dataMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!dataMenuOpen) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        dataMenuRef.current &&
+        !dataMenuRef.current.contains(event.target as Node)
+      ) {
+        setDataMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setDataMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [dataMenuOpen]);
+
   // AlertDialog (delete)
   const [deleteTarget, setDeleteTarget] = useState<WorkoutItem | null>(null);
 
@@ -183,24 +256,18 @@ export default function WorkoutLogger() {
     loadWorkouts();
   }, []);
 
+  const weeklyProgress = useMemo(
+    () => computeWeeklyProgress(workouts, weeklyGoal),
+    [workouts, weeklyGoal]
+  );
+
   // Summary KPIs
   const kpis = useMemo(() => {
     const totalSessions = workouts.length;
     let totalReps = 0;
-    let sessionsThisWeek = 0;
     const exerciseRepTotals: Record<string, number> = {};
 
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    const weekAgo = new Date(today);
-    weekAgo.setDate(today.getDate() - 6);
-    weekAgo.setHours(0, 0, 0, 0);
-
     for (const w of workouts) {
-      const wDate = parseLocalDate(w.date);
-      if (wDate && wDate >= weekAgo && wDate <= today) {
-        sessionsThisWeek += 1;
-      }
       for (const ex of w.exercises) {
         const vol = (Number(ex.sets) || 0) * (Number(ex.reps) || 0);
         totalReps += vol;
@@ -219,8 +286,13 @@ export default function WorkoutLogger() {
       }
     }
 
-    return { totalSessions, totalReps, sessionsThisWeek, mostTrained };
-  }, [workouts]);
+    return {
+      totalSessions,
+      totalReps,
+      sessionsThisWeek: weeklyProgress.completedThisWeek,
+      mostTrained,
+    };
+  }, [workouts, weeklyProgress.completedThisWeek]);
 
   // REF-11: filter + sort always feeds filtered.map, never workouts.map
   const filtered = useMemo(() => {
@@ -299,6 +371,95 @@ export default function WorkoutLogger() {
       ...prev,
       exercises: prev.exercises.filter((_, idx) => idx !== indexToRemove),
     }));
+  }
+
+  function applyWorkoutTemplate(template: WorkoutTemplate) {
+    setDraft((prev) => ({
+      ...prev,
+      title: template.title,
+      exercises: template.exercises.map((ex) => ({ ...ex })),
+    }));
+    setTitleError(null);
+    setExercisesError(null);
+  }
+
+  function adjustWeeklyGoal(delta: number) {
+    const saved = setWeeklyGoal(weeklyGoal + delta);
+    setWeeklyGoalState(saved);
+  }
+
+  function handleExportCsv() {
+    setDataMenuOpen(false);
+    const csv = workoutsToCsv(workouts);
+    downloadTextFile(
+      `form-fitness-workouts-${getTodayIso()}.csv`,
+      csv,
+      "text/csv;charset=utf-8;"
+    );
+    toast.success(
+      workouts.length === 1
+        ? "Exported 1 workout to CSV"
+        : `Exported ${workouts.length} workouts to CSV`
+    );
+  }
+
+  function handleExportJson() {
+    setDataMenuOpen(false);
+    const json = workoutsToJsonBackup(workouts, weeklyGoal);
+    downloadTextFile(
+      `form-fitness-backup-${getTodayIso()}.json`,
+      json,
+      "application/json;charset=utf-8;"
+    );
+    toast.success("Backup JSON downloaded");
+  }
+
+  function handleTriggerImport() {
+    setDataMenuOpen(false);
+    fileInputRef.current?.click();
+  }
+
+  async function handleImportFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    try {
+      const raw = await readFileAsText(file);
+      const parsed = parseJsonBackup(raw);
+
+      if (parsed.weeklyGoal !== undefined) {
+        const savedGoal = setWeeklyGoal(parsed.weeklyGoal);
+        setWeeklyGoalState(savedGoal);
+      }
+
+      const imported: WorkoutItem[] = [];
+      for (const item of parsed.workouts) {
+        const created = await api.workouts.create(item);
+        imported.push(created);
+      }
+
+      if (imported.length > 0) {
+        setWorkouts((prev) => [...imported, ...prev]);
+      }
+
+      toast.success(
+        imported.length === 1
+          ? "Imported 1 workout from backup"
+          : `Imported ${imported.length} workouts from backup`
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Couldn't import that backup file.";
+      toast.error(message);
+    } finally {
+      setIsImporting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
   }
 
   async function handleSaveWorkout(e: FormEvent<HTMLFormElement>) {
@@ -396,14 +557,97 @@ export default function WorkoutLogger() {
               : `${workouts.length} ${workouts.length === 1 ? "session" : "sessions"} logged${hasActiveFilters ? ` · ${filtered.length} shown` : ""}`}
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={openAddDialog}
-          className="gap-2 self-start sm:self-auto rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-medium px-4 h-9"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Add Workout
-        </Button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportFileChange}
+            className="sr-only"
+            aria-label="Import workouts JSON file"
+          />
+
+          <div ref={dataMenuRef} className="relative">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isImporting}
+              aria-haspopup="menu"
+              aria-expanded={dataMenuOpen}
+              onClick={() => setDataMenuOpen((open) => !open)}
+              className="gap-1.5 rounded-lg border-border bg-card text-foreground hover:bg-secondary h-9 px-3 text-sm font-medium"
+            >
+              {isImporting ? (
+                <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+              ) : (
+                <Download
+                  className="size-3.5 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              )}
+              <span>Data</span>
+              <ChevronDown
+                className="size-3.5 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </Button>
+
+            {dataMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Workout data actions"
+                className="absolute right-0 z-50 mt-1.5 w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleExportCsv}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                >
+                  <FileSpreadsheet
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span>Export CSV</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleExportJson}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                >
+                  <FileJson
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span>Backup JSON</span>
+                </button>
+                <div className="-mx-1 my-1 h-px bg-border" role="separator" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleTriggerImport}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                >
+                  <Upload
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span>Import JSON</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <Button
+            type="button"
+            onClick={openAddDialog}
+            className="gap-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-medium px-4 h-9"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add Workout
+          </Button>
+        </div>
       </div>
 
       {/* Airy 4-Column Summary Stats Strip */}
@@ -494,6 +738,87 @@ export default function WorkoutLogger() {
               {kpis.mostTrained}
             </p>
           )}
+        </div>
+      </div>
+
+      {/* Subtle Inline Weekly Goal Progress Bar */}
+      <div
+        aria-label="Weekly training goal"
+        className="rounded-xl border border-border bg-card px-4 py-3.5 sm:px-5 space-y-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Target
+              className="size-3.5 text-muted-foreground shrink-0"
+              aria-hidden="true"
+            />
+            <span className="font-medium text-foreground">Weekly goal</span>
+            <span className="text-muted-foreground">·</span>
+            <span className="font-mono tabular-nums text-muted-foreground">
+              {weeklyProgress.completedThisWeek} of {weeklyProgress.goal}{" "}
+              sessions this week
+            </span>
+            {weeklyProgress.completedThisWeek >= weeklyProgress.goal && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/70 px-2 py-0.5 text-[11px] font-medium text-foreground">
+                <span
+                  className="size-1.5 rounded-full bg-[#B8E600]"
+                  aria-hidden="true"
+                />
+                Goal met
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground hidden sm:inline">
+              Target
+            </span>
+            <div
+              role="group"
+              aria-label="Adjust weekly goal"
+              className="inline-flex items-center rounded-lg border border-border bg-background p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => adjustWeeklyGoal(-1)}
+                disabled={weeklyGoal <= MIN_WEEKLY_GOAL}
+                aria-label="Decrease weekly goal"
+                className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-35 disabled:pointer-events-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Minus className="size-3" aria-hidden="true" />
+              </button>
+              <span className="px-2 font-mono text-xs font-medium tabular-nums text-foreground">
+                {weeklyGoal}
+                <span className="text-muted-foreground font-sans font-normal">
+                  {" "}
+                  days
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => adjustWeeklyGoal(1)}
+                disabled={weeklyGoal >= MAX_WEEKLY_GOAL}
+                aria-label="Increase weekly goal"
+                className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-35 disabled:pointer-events-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Plus className="size-3" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div
+          role="progressbar"
+          aria-label="Weekly goal progress"
+          aria-valuenow={weeklyProgress.percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+        >
+          <div
+            className="h-full rounded-full bg-[#B8E600] transition-all duration-300"
+            style={{ width: `${weeklyProgress.percent}%` }}
+          />
         </div>
       </div>
 
@@ -888,6 +1213,39 @@ export default function WorkoutLogger() {
             className="space-y-5"
             aria-label={editingId ? "Edit workout form" : "Add workout form"}
           >
+            {/* Quick Templates (Add mode only) */}
+            {!editingId && (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Quick templates
+                </p>
+                <div
+                  role="group"
+                  aria-label="Quick workout templates"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {WORKOUT_TEMPLATES.map((template) => {
+                    const isSelected = draft.title === template.title;
+                    return (
+                      <button
+                        key={template.id}
+                        type="button"
+                        onClick={() => applyWorkoutTemplate(template)}
+                        className={cn(
+                          "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          isSelected
+                            ? "border-[#B8E600]/60 bg-secondary text-foreground"
+                            : "border-border bg-background/60 text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+                        )}
+                      >
+                        {template.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Title & Date */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="space-y-1.5 sm:col-span-2">

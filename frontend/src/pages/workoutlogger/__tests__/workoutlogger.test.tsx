@@ -8,6 +8,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { toast } from "sonner";
+import * as dataPortability from "@/lib/dataPortability";
 import WorkoutLogger from "../workoutlogger";
 
 const mockList = vi.fn();
@@ -50,6 +52,7 @@ const MOCK_WORKOUTS = [
 
 describe("WorkoutLogger", () => {
   beforeEach(() => {
+    window.localStorage.clear();
     mockList.mockReset();
     mockCreate.mockReset();
     mockUpdate.mockReset();
@@ -57,6 +60,7 @@ describe("WorkoutLogger", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
   });
 
@@ -257,6 +261,172 @@ describe("WorkoutLogger", () => {
     await waitFor(() => {
       expect(mockDelete).toHaveBeenCalledWith("1");
       expect(screen.queryByText("Push Day")).not.toBeInTheDocument();
+    });
+  });
+
+  it("displays and adjusts the inline weekly training goal", async () => {
+    const user = userEvent.setup();
+    const todayIso = new Date().toISOString().split("T")[0];
+    mockList.mockResolvedValue([
+      {
+        id: "today-1",
+        title: "Today Session",
+        exercises: [{ exercise: "Push Up", sets: 3, reps: 12 }],
+        date: todayIso,
+      },
+    ]);
+
+    render(<WorkoutLogger />);
+
+    await waitFor(() => {
+      expect(screen.getByText("1 of 4 sessions this week")).toBeInTheDocument();
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: "Increase weekly goal" })
+    );
+    expect(screen.getByText("1 of 5 sessions this week")).toBeInTheDocument();
+    expect(dataPortability.getWeeklyGoal()).toBe(5);
+
+    await user.click(
+      screen.getByRole("button", { name: "Decrease weekly goal" })
+    );
+    expect(screen.getByText("1 of 4 sessions this week")).toBeInTheDocument();
+  });
+
+  it("pre-fills title and exercises from Quick Templates and allows editing before saving", async () => {
+    const user = userEvent.setup();
+    mockList.mockResolvedValue([]);
+    mockCreate.mockImplementation(async (payload) => ({
+      id: "tpl-1",
+      ...payload,
+    }));
+
+    render(<WorkoutLogger />);
+
+    await waitFor(() => {
+      expect(screen.getByText("No workouts logged yet")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: /^add workout$/i }));
+
+    await user.click(
+      screen.getByRole("button", { name: "Upper Body Push" })
+    );
+
+    const titleInput = screen.getByLabelText(/title/i) as HTMLInputElement;
+    expect(titleInput.value).toBe("Upper Body Push");
+    expect(screen.getByText("Exercises (2)")).toBeInTheDocument();
+
+    // Verify user can edit the pre-filled title before saving
+    await user.clear(titleInput);
+    await user.type(titleInput, "Upper Body Push Custom");
+
+    await user.click(screen.getByRole("button", { name: /save workout/i }));
+
+    await waitFor(() => {
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Upper Body Push Custom",
+          exercises: [
+            { exercise: "Push Up", sets: 4, reps: 12 },
+            { exercise: "Shoulder Press", sets: 3, reps: 10 },
+          ],
+        })
+      );
+      expect(screen.getByText("Upper Body Push Custom")).toBeInTheDocument();
+    });
+  });
+
+  it("exports CSV and JSON backups from the Data dropdown", async () => {
+    const user = userEvent.setup();
+    const downloadSpy = vi
+      .spyOn(dataPortability, "downloadTextFile")
+      .mockImplementation(() => {});
+    mockList.mockResolvedValue(MOCK_WORKOUTS);
+
+    render(<WorkoutLogger />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Push Day")).toBeInTheDocument();
+    });
+
+    // Export CSV
+    await user.click(screen.getByRole("button", { name: /data/i }));
+    await user.click(screen.getByRole("menuitem", { name: /export csv/i }));
+
+    expect(downloadSpy).toHaveBeenCalledWith(
+      expect.stringMatching(/^form-fitness-workouts-\d{4}-\d{2}-\d{2}\.csv$/),
+      expect.stringContaining("Date,Title,Exercise,Sets,Reps,Total Volume"),
+      "text/csv;charset=utf-8;"
+    );
+
+    // Backup JSON
+    await user.click(screen.getByRole("button", { name: /data/i }));
+    await user.click(screen.getByRole("menuitem", { name: /backup json/i }));
+
+    expect(downloadSpy).toHaveBeenCalledWith(
+      expect.stringMatching(/^form-fitness-backup-\d{4}-\d{2}-\d{2}\.json$/),
+      expect.stringContaining('"version": 1'),
+      "application/json;charset=utf-8;"
+    );
+  });
+
+  it("imports valid JSON backups and rejects malformed files cleanly", async () => {
+    const user = userEvent.setup();
+    mockList.mockResolvedValue([]);
+    mockCreate.mockImplementation(async (payload) => ({
+      id: `imported-${payload.title}`,
+      ...payload,
+    }));
+
+    render(<WorkoutLogger />);
+
+    await waitFor(() => {
+      expect(screen.getByText("No workouts logged yet")).toBeInTheDocument();
+    });
+
+    const fileInput = screen.getByLabelText(
+      "Import workouts JSON file"
+    ) as HTMLInputElement;
+
+    const validBackup = dataPortability.workoutsToJsonBackup(
+      [
+        {
+          id: "orig-1",
+          title: "Restored Core Session",
+          date: "2026-04-12",
+          exercises: [{ exercise: "Leg Raise", sets: 4, reps: 12 }],
+        },
+      ],
+      6
+    );
+    const validFile = new File([validBackup], "backup.json", {
+      type: "application/json",
+    });
+
+    await user.upload(fileInput, validFile);
+
+    await waitFor(() => {
+      expect(mockCreate).toHaveBeenCalledWith({
+        title: "Restored Core Session",
+        date: "2026-04-12",
+        exercises: [{ exercise: "Leg Raise", sets: 4, reps: 12 }],
+      });
+      expect(screen.getByText("Restored Core Session")).toBeInTheDocument();
+      expect(dataPortability.getWeeklyGoal()).toBe(6);
+    });
+
+    // Malformed JSON shows clean error toast
+    const badFile = new File(["{bad json"], "broken.json", {
+      type: "application/json",
+    });
+    await user.upload(fileInput, badFile);
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringMatching(/invalid json/i)
+      );
     });
   });
 });

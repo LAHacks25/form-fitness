@@ -1,3 +1,5 @@
+import { computeWeeklyProgress, getWeeklyGoal } from "./dataPortability";
+
 export type AppMode = "backend" | "local";
 
 export interface UserProfile {
@@ -41,6 +43,7 @@ export interface ChatContext {
   workouts?: Workout[];
   activeExercise?: string;
   user?: UserProfile | null;
+  weeklyGoal?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -280,6 +283,27 @@ async function shouldUseLocalStorage(): Promise<boolean> {
 // ---------------------------------------------------------------------------
 const COACH_BLAZE_SYSTEM_PROMPT = `You are Coach Blaze, a high-energy, biomechanics-savvy fitness coach for Form Fitness. You give concise, actionable coaching on Pushups, Leg Raises, Shoulder Press, and Squats, as well as programming, progressive overload, warmups, recovery, and nutrition. Keep replies punchy, encouraging, and structured with clear bullet points when helpful.`;
 
+interface ExerciseProgressionTarget {
+  exercise: string;
+  lastSets: number;
+  lastReps: number;
+  targetSets: number;
+  targetReps: number;
+  recommendation: string;
+  formCue: string;
+}
+
+const EXERCISE_FORM_CUES: Record<string, string> = {
+  "Push Up":
+    "keep a straight shoulder-hip-ankle line (≥150°), elbows ~45°, lower to ≤100° elbow bend",
+  "Leg Raise":
+    "keep knees locked (≥145°), press lower back flat to the floor, 3s controlled lower",
+  "Shoulder Press":
+    "stack wrists over elbows at ≤95°, brace ribs down, press evenly to ≥152° lockout",
+  Squat:
+    "sit back to parallel (≤100° knee bend), keep chest proud (≥65° torso), drive through mid-foot",
+};
+
 function summarizeUserWorkouts(workouts: Workout[]): {
   count: number;
   totalSets: number;
@@ -287,6 +311,8 @@ function summarizeUserWorkouts(workouts: Workout[]): {
   latest?: Workout;
   byExercise: Record<string, number>;
   leastTrained?: string;
+  progressionTargets: Record<string, ExerciseProgressionTarget>;
+  daysSinceLastWorkout?: number;
 } {
   const byExercise: Record<string, number> = {
     "Push Up": 0,
@@ -313,6 +339,52 @@ function summarizeUserWorkouts(workouts: Workout[]): {
   const trackedEntries = Object.entries(byExercise);
   trackedEntries.sort((a, b) => a[1] - b[1]);
 
+  // Build progressive overload next-session targets from the most recent logged entry per exercise
+  const progressionTargets: Record<string, ExerciseProgressionTarget> = {};
+  for (const w of sorted) {
+    for (const ex of w.exercises ?? []) {
+      const key = ex.exercise;
+      if (progressionTargets[key]) continue;
+      const lastSets = Math.max(1, Number(ex.sets) || 1);
+      const lastReps = Math.max(1, Number(ex.reps) || 1);
+      const bumpReps = lastReps < 15;
+      const targetSets = bumpReps ? lastSets : Math.min(6, lastSets + 1);
+      const targetReps = bumpReps ? Math.min(15, lastReps + 2) : lastReps;
+      const recommendation = bumpReps
+        ? `${lastSets}×${lastReps} → aim for ${targetSets}×${targetReps} (+${targetReps - lastReps} reps/set)`
+        : `${lastSets}×${lastReps} → aim for ${targetSets}×${targetReps} (or add a 3s slow eccentric)`;
+
+      progressionTargets[key] = {
+        exercise: key,
+        lastSets,
+        lastReps,
+        targetSets,
+        targetReps,
+        recommendation,
+        formCue:
+          EXERCISE_FORM_CUES[key] ??
+          "control the 2–3s eccentric and hit full range of motion",
+      };
+    }
+  }
+
+  let daysSinceLastWorkout: number | undefined;
+  if (sorted[0]?.date) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(sorted[0].date);
+    const latestDate = match
+      ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+      : new Date(sorted[0].date);
+    if (!Number.isNaN(latestDate.getTime())) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      latestDate.setHours(0, 0, 0, 0);
+      daysSinceLastWorkout = Math.max(
+        0,
+        Math.round((today.getTime() - latestDate.getTime()) / 86_400_000)
+      );
+    }
+  }
+
   return {
     count: workouts.length,
     totalSets,
@@ -320,78 +392,121 @@ function summarizeUserWorkouts(workouts: Workout[]): {
     latest: sorted[0],
     byExercise,
     leastTrained: trackedEntries[0]?.[0],
+    progressionTargets,
+    daysSinceLastWorkout,
   };
 }
 
-function generateOnDeviceCoachReply(
+function formatWeeklyGoalSummary(
+  completedThisWeek: number,
+  goal: number,
+  percent: number
+): string {
+  const remaining = Math.max(0, goal - completedThisWeek);
+  if (remaining === 0) {
+    return `${completedThisWeek} of ${goal} sessions this week (${percent}% — weekly goal hit!)`;
+  }
+  return `${completedThisWeek} of ${goal} sessions this week (${percent}% — ${remaining} ${remaining === 1 ? "session" : "sessions"} to hit your goal)`;
+}
+
+export function generateLocalCoachReply(
   userMessage: string,
   context?: ChatContext
 ): string {
   const msg = userMessage.trim().toLowerCase();
   const workouts = context?.workouts ?? [];
   const stats = summarizeUserWorkouts(workouts);
+  const weeklyGoal = context?.weeklyGoal ?? getWeeklyGoal();
+  const weekly = computeWeeklyProgress(workouts, weeklyGoal);
+  const weeklySummary = formatWeeklyGoalSummary(
+    weekly.completedThisWeek,
+    weekly.goal,
+    weekly.percent
+  );
   const name =
     context?.user?.username?.trim() ||
     context?.user?.email?.split("@")[0] ||
     "Champ";
 
-  // 1. Personal stats / progress / logged workouts
+  const targetList = Object.values(stats.progressionTargets);
+
+  // 1. Personal stats / progress / weekly goal / logged workouts
   if (
-    /\b(progress|stats|history|logged|my workouts|how am i doing|summary|volume|recent)\b/.test(
+    /\b(progress|stats|history|logged|my workouts|how am i doing|summary|volume|recent|goal|weekly|week|streak)\b/.test(
       msg
     )
   ) {
     if (stats.count === 0) {
-      return `Let's GO, ${name}! 🔥 You haven't logged any workouts yet — today is Day 1! Start with a quick 10-minute session in the Live Form Coach (try 3×10 Pushups + 3×12 Squats) and hit **Save to Log**. Once you log sessions, I'll track your volume and build tailored targets! 💪`;
+      return `Let's GO, ${name}! 🔥 You're at **${weeklySummary}** with no sessions logged yet — today is Day 1! Start with a quick 10-minute session in the Live Form Coach (try 3×10 Pushups + 3×12 Squats) and hit **Save to Log**. Once you log sessions, I'll track your weekly goal and build tailored progression targets! 💪`;
     }
 
     const latestText = stats.latest
-      ? `Your latest session was **${stats.latest.title}** on **${stats.latest.date}**`
-      : "You've been putting in work";
+      ? `**${stats.latest.title}** on **${stats.latest.date}**`
+      : "recent work logged";
     const balanceTip = stats.leastTrained
-      ? `\n• **Next focus:** Your lowest-volume move right now is **${stats.leastTrained}** — hit 3 clean sets next session to stay balanced!`
+      ? `\n• **Next focus:** Your lowest-volume move is **${stats.leastTrained}** — hit 3 clean sets next session (${EXERCISE_FORM_CUES[stats.leastTrained] ?? "strict control"}).`
       : "";
+    const topTarget = targetList[0];
+    const progressionTip = topTarget
+      ? `\n• **Progressive overload target:** **${topTarget.exercise}** (${topTarget.recommendation}).`
+      : "";
+    const recoveryTip =
+      weekly.completedThisWeek >= weekly.goal
+        ? `\n• **Recovery note:** You already hit your weekly target — take an active recovery/mobility day if joints feel fatigued.`
+        : "";
 
-    return `Look at that consistency, ${name}! 🔥 Here's your Form Fitness snapshot:\n• **Total Sessions:** ${stats.count}\n• **Total Volume:** ${stats.totalReps.toLocaleString()} reps across ${stats.totalSets} sets\n• **Latest Workout:** ${latestText}${balanceTip}\nKeep stacking clean reps — quality form builds real strength! 💪`;
+    return `Look at that consistency, ${name}! 🔥 Here's your Form Fitness snapshot:\n• **Weekly Goal:** ${weeklySummary}\n• **Total Sessions:** ${stats.count} (${stats.totalReps.toLocaleString()} reps across ${stats.totalSets} sets)\n• **Latest Workout:** ${latestText}${progressionTip}${balanceTip}${recoveryTip}\nKeep stacking clean reps — quality form builds real strength! 💪`;
   }
 
   // 2. Pushups form & coaching
   if (/\b(push\s?-?ups?|chest|plank)\b/.test(msg)) {
     const pushupReps = stats.byExercise["Push Up"] ?? 0;
+    const pushupTarget = stats.progressionTargets["Push Up"];
     const historyNote =
-      pushupReps > 0
-        ? `\n\nYou've already logged **${pushupReps} pushup reps** — let's make the next set your cleanest yet! 🔥`
-        : "";
+      pushupTarget
+        ? `\n\n**Your next Push Up target:** ${pushupTarget.recommendation} (${pushupReps} total reps logged so far). Hit ≥90% good form before advancing! 🔥`
+        : pushupReps > 0
+          ? `\n\nYou've already logged **${pushupReps} pushup reps** — let's make the next set your cleanest yet! 🔥`
+          : "";
     return `Let's dial in your **Pushups**! 💪\n• **Body line:** Squeeze glutes & brace your abs so shoulder–hip–ankle stays straight (≥150° — no hip sag!).\n• **Elbows & depth:** Tuck elbows ~45° from your torso and lower until elbow angle hits ≤100° (chest close to floor).\n• **Drive:** Exhale as you press cleanly to full lockout (≥145°).\n• **Camera tip:** Set your camera sideways at floor height so the AI sees your full plank alignment.${historyNote}`;
   }
 
   // 3. Leg Raises form & coaching
   if (/\b(leg\s?-?raises?|lower abs|abs|core)\b/.test(msg)) {
     const legRaiseReps = stats.byExercise["Leg Raise"] ?? 0;
+    const legTarget = stats.progressionTargets["Leg Raise"];
     const historyNote =
-      legRaiseReps > 0
-        ? `\n\nYou've already banked **${legRaiseReps} leg raise reps** — keep that core burning! 🔥`
-        : "";
+      legTarget
+        ? `\n\n**Your next Leg Raise target:** ${legTarget.recommendation} (${legRaiseReps} total reps logged). Keep the eccentric slow and controlled! 🔥`
+        : legRaiseReps > 0
+          ? `\n\nYou've already banked **${legRaiseReps} leg raise reps** — keep that core burning! 🔥`
+          : "";
     return `Time to torch that core with **Leg Raises**! 🔥\n• **Lock the knees:** Keep knees straight (≥145°) from start to finish — bending knees takes tension off the lower abs.\n• **Back flat:** Press your lower back firmly into the floor (posterior pelvic tilt) before lifting.\n• **Control the eccentric:** Lift smoothly past 115° hip angle, then lower over a slow 3-second count without slamming your heels.${historyNote}`;
   }
 
   // 4. Shoulder Press form & coaching
   if (/\b(shoulder\s?-?press|overhead|ohp|delts|shoulders)\b/.test(msg)) {
     const pressReps = stats.byExercise["Shoulder Press"] ?? 0;
+    const pressTarget = stats.progressionTargets["Shoulder Press"];
     const historyNote =
-      pressReps > 0
-        ? `\n\nYou've logged **${pressReps} shoulder press reps** so far — strong overhead work! 💪`
-        : "";
+      pressTarget
+        ? `\n\n**Your next Shoulder Press target:** ${pressTarget.recommendation} (${pressReps} total reps logged). Lock out overhead without arching your back! 💪`
+        : pressReps > 0
+          ? `\n\nYou've logged **${pressReps} shoulder press reps** so far — strong overhead work! 💪`
+          : "";
     return `Let's build boulder shoulders with the **Shoulder Press**! 🏋️\n• **Rack position:** Start with wrists stacked right above elbows at shoulder height and elbows bent to ≤95°.\n• **Press path:** Brace ribs down (don't hyperextend your lower back) and drive both arms evenly straight overhead to full lockout (≥152°).\n• **Camera tip:** Face the camera straight-on with overhead space so both arms stay in frame.${historyNote}`;
   }
 
   // 5. Squats form & coaching
   if (/\b(squats?|legs|quads|glutes|depth|parallel)\b/.test(msg)) {
     const squatReps = stats.byExercise["Squat"] ?? 0;
+    const squatTarget = stats.progressionTargets["Squat"];
     const historyNote =
-      squatReps > 0
-        ? `\n\nYou've crushed **${squatReps} squat reps** in your log — let's push for crisp parallel depth! 🔥`
-        : "";
+      squatTarget
+        ? `\n\n**Your next Squat target:** ${squatTarget.recommendation} (${squatReps} total reps logged). Own parallel depth on every single rep! 🔥`
+        : squatReps > 0
+          ? `\n\nYou've crushed **${squatReps} squat reps** in your log — let's push for crisp parallel depth! 🔥`
+          : "";
     return `Let's lock in bulletproof **Squats**! 🦵🔥\n• **Stance & bracing:** Feet shoulder-width, toes turned slightly out, big breath into your belly.\n• **Hit parallel:** Sit hips back and down until knee angle hits ≤100° with knees tracking over toes.\n• **Chest proud:** Keep your torso upright (≥65° hip-torso angle) — don't collapse forward at the bottom.\n• **Drive up:** Push evenly through mid-foot and heels to full standing lockout (≥155°).${historyNote}`;
   }
 
@@ -402,18 +517,44 @@ function generateOnDeviceCoachReply(
     )
   ) {
     const focusNote = stats.leastTrained
-      ? `Based on your log, I'm giving extra attention to **${stats.leastTrained}** today!`
-      : "Here's a balanced full-body Form Fitness session you can coach live right now:";
-    return `Let's GO, ${name}! ${focusNote} 🔥\n\n**Form Fitness Power Circuit (3–4 Rounds, 60s rest):**\n1. **Squats** — 12–15 reps (hit parallel every rep)\n2. **Pushups** — 10–15 reps (strict plank line)\n3. **Shoulder Press** — 10–12 reps (full overhead lockout)\n4. **Leg Raises** — 12–14 reps (straight knees, 3s lower)\n\nAim for **85%+ Good Form Accuracy** in the Live AI Coach, then save it straight to your Workout Log! 💪`;
+      ? `Based on your log (${weeklySummary}), I'm giving extra attention to **${stats.leastTrained}** today!`
+      : `You're at **${weeklySummary}** — here's a balanced full-body Form Fitness session you can coach live right now:`;
+
+    const squatLine = stats.progressionTargets["Squat"]
+      ? `**Squats** — ${stats.progressionTargets["Squat"].targetSets}×${stats.progressionTargets["Squat"].targetReps} (${stats.progressionTargets["Squat"].formCue})`
+      : "**Squats** — 3×12–15 reps (hit parallel every rep)";
+    const pushupLine = stats.progressionTargets["Push Up"]
+      ? `**Pushups** — ${stats.progressionTargets["Push Up"].targetSets}×${stats.progressionTargets["Push Up"].targetReps} (${stats.progressionTargets["Push Up"].formCue})`
+      : "**Pushups** — 3×10–15 reps (strict plank line)";
+    const pressLine = stats.progressionTargets["Shoulder Press"]
+      ? `**Shoulder Press** — ${stats.progressionTargets["Shoulder Press"].targetSets}×${stats.progressionTargets["Shoulder Press"].targetReps} (${stats.progressionTargets["Shoulder Press"].formCue})`
+      : "**Shoulder Press** — 3×10–12 reps (full overhead lockout)";
+    const legRaiseLine = stats.progressionTargets["Leg Raise"]
+      ? `**Leg Raises** — ${stats.progressionTargets["Leg Raise"].targetSets}×${stats.progressionTargets["Leg Raise"].targetReps} (${stats.progressionTargets["Leg Raise"].formCue})`
+      : "**Leg Raises** — 3×12–14 reps (straight knees, 3s lower)";
+
+    return `Let's GO, ${name}! ${focusNote} 🔥\n\n**Form Fitness Power Circuit (60s rest between sets):**\n1. ${squatLine}\n2. ${pushupLine}\n3. ${pressLine}\n4. ${legRaiseLine}\n\nAim for **85%+ Good Form Accuracy** in the Live AI Coach, then save it straight to your Workout Log! 💪`;
   }
 
   // 7. Progressive overload / getting stronger / building muscle
   if (
-    /\b(overload|stronger|strength|hypertrophy|muscle|plateau|improve|level up)\b/.test(
+    /\b(overload|stronger|strength|hypertrophy|muscle|plateau|improve|level up|next session|target)\b/.test(
       msg
     )
   ) {
-    return `Want to LEVEL UP? Master **Progressive Overload** without sacrificing form! 💥\n• **1. Form Accuracy First:** Hit ≥90% GOOD reps on your current rep target before progressing.\n• **2. Add Reps (Double Progression):** Work a range like 3×10 → 3×15; once you hit 15 clean reps, increase load or difficulty.\n• **3. Slow the Tempo:** Try a 3-second lowering phase + 1-second pause at the bottom of Pushups or Squats.\n• **4. Track Everything:** Log every session so you beat last week's total clean volume by 5–10%! 🔥`;
+    const personalizedTargets =
+      targetList.length > 0
+        ? `\n\n**Your Next-Session Progression Targets (${weeklySummary}):**\n` +
+          targetList
+            .slice(0, 4)
+            .map(
+              (t) =>
+                `• **${t.exercise}:** ${t.recommendation} — *Form cue:* ${t.formCue}.`
+            )
+            .join("\n")
+        : `\n\nYou're at **${weeklySummary}** — log a baseline session first and I'll calculate exact next-session set/rep targets for every move.`;
+
+    return `Want to LEVEL UP? Master **Progressive Overload** without sacrificing form! 💥\n• **1. Form Accuracy First:** Hit ≥90% GOOD reps on your current rep target before progressing.\n• **2. Add Reps (Double Progression):** Work a range like 3×10 → 3×15; once you hit 15 clean reps, add a set or increase load/difficulty.\n• **3. Slow the Tempo:** Try a 3-second lowering phase + 1-second pause at the bottom of Pushups or Squats.${personalizedTargets}\n• **Recovery check:** Pair hard overload sessions with 7–9h sleep and 48h between heavy same-muscle days. 🔥`;
   }
 
   // 8. Warmup / mobility / cooldown / soreness / recovery
@@ -422,7 +563,14 @@ function generateOnDeviceCoachReply(
       msg
     )
   ) {
-    return `Smart athletes respect prep and recovery! ⚡\n\n**5-Minute Dynamic Warm-Up:**\n• 30s arm circles + band pull-aparts (primes shoulders for Pushups & Press)\n• 10 cat-cows + 10 world's greatest stretches\n• 15 slow bodyweight squats + 20s hollow hold\n\n**Recovery Pillars:** 7–9 hours sleep, 2–3L water, light walking on sore days, and stop immediately if you feel sharp joint pain (muscle burn is great; joint pain is a signal to adjust). 💪`;
+    const loadAdvice =
+      weekly.completedThisWeek >= weekly.goal
+        ? `You've already hit **${weeklySummary}** — great time to schedule an active recovery day (walking + mobility) so your joints and nervous system bounce back stronger.`
+        : stats.daysSinceLastWorkout === 0
+          ? `You're at **${weeklySummary}** and already trained today — prioritize hydration, protein, and 10 minutes of gentle stretching tonight.`
+          : `You're at **${weeklySummary}** — prime your joints with this dynamic warm-up before your next session.`;
+
+    return `Smart athletes respect prep and recovery! ⚡ ${loadAdvice}\n\n**5-Minute Dynamic Warm-Up:**\n• 30s arm circles + band pull-aparts (primes shoulders for Pushups & Press)\n• 10 cat-cows + 10 world's greatest stretches\n• 15 slow bodyweight squats + 20s hollow hold\n\n**Recovery Pillars:** 7–9 hours sleep, 2–3L water, light walking on sore days, and stop immediately if you feel sharp joint pain (muscle burn is great; joint pain is a signal to adjust). 💪`;
   }
 
   // 9. Nutrition / protein / diet / fat loss
@@ -436,15 +584,15 @@ function generateOnDeviceCoachReply(
 
   // 10. Motivation / tired / greeting
   if (/\b(tired|lazy|unmotivated|hard|can't|skip|sore)\b/.test(msg)) {
-    return `Tired? That's just your body asking for a WAKE-UP CALL! ⚡🔥 Don't commit to a huge hour-long grind — commit to **just 5 minutes and 1 set** of 10 clean reps in the Live Form Coach. Action creates motivation, not the other way around. Let's GO, ${name} — you've got this! 💪`;
+    return `Tired? That's just your body asking for a WAKE-UP CALL! ⚡🔥 You're at **${weeklySummary}** — don't commit to a huge hour-long grind, commit to **just 5 minutes and 1 set** of 10 clean reps in the Live Form Coach. Action creates motivation, not the other way around. Let's GO, ${name} — you've got this! 💪`;
   }
 
   if (/\b(hi|hey|hello|sup|yo|what's up|who are you|help)\b/.test(msg)) {
     const workoutGreeting =
       stats.count > 0
-        ? ` You've already logged **${stats.count} workouts (${stats.totalReps.toLocaleString()} reps)** — let's keep that streak rolling!`
-        : "";
-    return `HEY ${name}! Let's GO! 💪🔥 I'm **Coach Blaze**, your Form Fitness AI coach.${workoutGreeting}\n\nAsk me anything about:\n• **Form fixes** for Pushups, Squats, Shoulder Press, or Leg Raises\n• **Your workout stats** & what to train next\n• **Custom routines**, progressive overload, warm-ups, or recovery!`;
+        ? ` You're at **${weeklySummary}** with **${stats.count} total sessions (${stats.totalReps.toLocaleString()} reps)** — let's keep that momentum rolling!`
+        : ` Your weekly goal is set to **${weekly.goal} sessions/week** — ready to log your first session?`;
+    return `HEY ${name}! Let's GO! 💪🔥 I'm **Coach Blaze**, your Form Fitness AI coach.${workoutGreeting}\n\nAsk me anything about:\n• **Form fixes** for Pushups, Squats, Shoulder Press, or Leg Raises\n• **Your weekly goal & progression targets** based on your logged sets\n• **Custom routines**, progressive overload, warm-ups, or recovery!`;
   }
 
   // 11. Contextual fallback
@@ -453,10 +601,14 @@ function generateOnDeviceCoachReply(
     : "";
   const statsHint =
     stats.count > 0
-      ? ` With **${stats.count} sessions** and **${stats.totalReps.toLocaleString()} reps** in your log, you've already built momentum!`
+      ? ` You're at **${weeklySummary}** (${stats.totalReps.toLocaleString()} total reps logged).`
+      : ` Your weekly target is **${weekly.goal} sessions/week**.`;
+  const nextCue =
+    context?.activeExercise && EXERCISE_FORM_CUES[context.activeExercise]
+      ? `\n• **Form cue (${context.activeExercise}):** ${EXERCISE_FORM_CUES[context.activeExercise]}.`
       : "";
 
-  return `I love the drive, ${name}! 🔥${statsHint} Here's how to maximize your training${activeHint}:\n• Focus on controlled tempo (2–3s down, explosive press/drive up) and aim for **≥85% GOOD form** on the AI tracker.\n• Ask me for **"my workout stats"**, a **"full-body workout plan"**, **"warmup routine"**, or form cues for **Pushups, Squats, Shoulder Press, or Leg Raises**! 💪`;
+  return `I love the drive, ${name}! 🔥${statsHint} Here's how to maximize your training${activeHint}:${nextCue}\n• Focus on controlled tempo (2–3s down, explosive press/drive up) and aim for **≥85% GOOD form** on the AI tracker.\n• Ask me for **"my workout stats"**, **"progressive overload targets"**, a **"full-body workout plan"**, **"recovery advice"**, or form cues for **Pushups, Squats, Shoulder Press, or Leg Raises**! 💪`;
 }
 
 async function callGeminiDirect(
@@ -467,12 +619,16 @@ async function callGeminiDirect(
 ): Promise<string | null> {
   const workouts = context?.workouts ?? [];
   const stats = summarizeUserWorkouts(workouts);
+  const weekly = computeWeeklyProgress(
+    workouts,
+    context?.weeklyGoal ?? getWeeklyGoal()
+  );
   const contextBlock =
     stats.count > 0
-      ? `\n\n[Athlete Context: ${stats.count} logged workouts, ${stats.totalReps} total reps, latest workout: "${stats.latest?.title ?? ""}" on ${stats.latest?.date ?? "N/A"}${context?.activeExercise ? `, currently practicing ${context.activeExercise}` : ""}.]`
+      ? `\n\n[Athlete Context: ${stats.count} logged workouts, ${stats.totalReps} total reps, weekly goal progress: ${weekly.completedThisWeek}/${weekly.goal} sessions (${weekly.percent}%), latest workout: "${stats.latest?.title ?? ""}" on ${stats.latest?.date ?? "N/A"}${context?.activeExercise ? `, currently practicing ${context.activeExercise}` : ""}.]`
       : context?.activeExercise
-        ? `\n\n[Athlete Context: Currently practicing ${context.activeExercise}.]`
-        : "";
+        ? `\n\n[Athlete Context: Weekly goal ${weekly.goal} sessions/week, currently practicing ${context.activeExercise}.]`
+        : `\n\n[Athlete Context: Weekly goal ${weekly.goal} sessions/week.]`;
 
   const contents = [
     ...history.slice(-8).map((m) => ({
@@ -972,7 +1128,7 @@ export const api = {
       }
 
       // Priority 3: Built-in On-Device Coach Blaze coaching engine
-      return generateOnDeviceCoachReply(userMessage, context);
+      return generateLocalCoachReply(userMessage, context);
     },
   },
 };

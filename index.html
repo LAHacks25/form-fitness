@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0a0b" />
+    <meta
+      name="description"
+      content="Form Fitness is your real-time AI form coach — on-device pose tracking, automatic rep counting, live biomechanical cues, and smart workout logging."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Form Fitness — Real-Time AI Form Coach</title>
+    <script>
+      // FOUC prevention (UI-03, T-04-IH): set dark class before React mounts.
+      // Dark-only (D-14): default dark; localStorage may hold a value but never
+      // overrides to a missing/unknown state — only "light" can suppress dark.
+      // This script contains ONLY static literals — no interpolated/untrusted data.
+      (function () {
+        try {
+          var t = localStorage.getItem("vite-ui-theme") || "dark";
+          document.documentElement.classList.toggle("dark", t !== "light");
+        } catch (e) {
+          document.documentElement.classList.add("dark");
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/form-fitness/assets/index-DSqaiQG3.js"></script>
+    <link rel="modulepreload" crossorigin href="/form-fitness/assets/vendor-WzuLP4_k.js">
+    <link rel="modulepreload" crossorigin href="/form-fitness/assets/motion-BIXrHCgy.js">
+    <link rel="modulepreload" crossorigin href="/form-fitness/assets/charts-B8RcP6rq.js">
+    <link rel="modulepreload" crossorigin href="/form-fitness/assets/vision-sJfvjUcC.js">
+    <link rel="stylesheet" crossorigin href="/form-fitness/assets/index-COEXLuDG.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

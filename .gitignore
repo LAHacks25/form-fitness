@@ -3,10 +3,12 @@
 venv/
 .env/
 env/
+
+# Ignore real env files (the .env.example templates ARE committed)
 .env
-.env.*
+*.env
 !.env.example
-!**/.env.example
+!*.env.example
 
 # Ignore Python bytecode caches
 __pycache__/
@@ -18,4 +20,7 @@ __pycache__/
 .DS_Store
 
 *.MOV
+
+# Claude Code local config + agent worktrees
+.claude/
 

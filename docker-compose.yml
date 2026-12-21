@@ -1,0 +1,84 @@
+# docker-compose.yml
+# Single-command bring-up: docker compose up --build
+#
+# As of Phase 5, the full stack — including the backend — runs in Docker on macOS.
+# The browser captures the webcam via getUserMedia() and streams frames to the
+# backend over WebSocket. The backend never opens /dev/video* or any camera device.
+# There is intentionally NO device-passthrough block here.
+#
+# Data persistence: mongo_data is a NAMED volume. It survives `docker compose down`.
+# It is ONLY wiped by `docker compose down -v` (explicit). Never run that in dev.
+
+services:
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    # Publish to host loopback only for local debugging convenience (e.g. mongosh
+    # from the host). Bound to 127.0.0.1 — not exposed on the network.
+    # NOTE: No longer required for camera dev (Phase 5: backend is fully containerized).
+    # In-compose services reach mongo via the `mongo` hostname.
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')", "--quiet"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    networks:
+      - app_network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    platform: linux/arm64   # Native ARM64 on Apple Silicon — TF 2.19 has aarch64 wheel.
+                            # Without this, QEMU emulates x86-64 but lacks AVX → TF crashes
+                            # on import with "Illegal instruction" (Pitfall 4, Phase 5 research).
+    env_file:
+      - ./backend/.env
+    # CORS_ORIGINS: in compose, the browser hits localhost:80 (nginx), which
+    # proxies /api/ same-origin. CORS is irrelevant behind nginx. Set to the
+    # nginx public origin to satisfy the CORS_ORIGINS env var requirement.
+    environment:
+      FLASK_ENV: production
+      FLASK_DEBUG: "false"
+      CORS_ORIGINS: "http://localhost"
+      # Override the .env value (which is localhost for host dev). Inside the
+      # compose network, mongo is reached by its service name, not localhost.
+      MONGO_URI: "mongodb://mongo:27017/FormFitness"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/ping')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    networks:
+      - app_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app_network
+
+networks:
+  app_network:
+    driver: bridge
+
+volumes:
+  mongo_data:
+    # Named volume — survives `docker compose down`
+    # WARNING: `docker compose down -v` will delete this volume and all data

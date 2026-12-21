@@ -1,26 +1,58 @@
 # Form Fitness
 
-Form Fitness is an all-in-one fitness app for improving exercise form, tracking workouts, and getting coaching guidance. It uses a live camera feed and pose estimation to give feedback during home workouts.
+[![Live Demo](https://img.shields.io/badge/Live_App-lahacks25.github.io%2Fform--fitness-B8E600?style=flat&labelColor=0B0B0C)](https://lahacks25.github.io/form-fitness/)
 
-[Demo and project story ↗](https://devpost.com/software/form-fitness-pya478)
+Real-time exercise form-coaching web app: live webcam pose estimation counts reps, grades joint geometry, draws a real-time skeleton overlay with coaching cues, logs workouts, tracks training analytics, and includes **Coach Blaze** — for **Pushups**, **Leg Raises**, **Shoulder Press**, and **Squats**.
 
-## Project timeline
+## Live App
 
-The original Form Fitness prototype was built as a team project for LA Hacks in April 2025. I worked on a later iteration in early 2026, building on that prototype. The linked Devpost page documents the original hackathon project and its team.
+**[https://lahacks25.github.io/form-fitness/](https://lahacks25.github.io/form-fitness/)**
 
-## What it does
+- Runs **on-device pose estimation (MediaPipe Pose Landmarker WebGL/WASM)** directly in the browser over HTTPS — zero server latency and camera frames stay local unless you switch to Server MoveNet mode.
+- Click **"Try Instant Demo"** on the landing page to jump straight into webcam coaching with sample analytics, or create a local account stored in your browser.
 
-- Tracks body landmarks from a live video feed to evaluate exercise form.
-- Supports exercise tracking for push-ups, leg raises, and shoulder presses.
-- Lets users log workouts and review their workout history.
-- Includes account authentication and an AI coaching interface.
+## Highlights
 
-## How it was built
+- **4 Tracked Movements:** Pushups, Leg Raises, Shoulder Press, and Squats with resolution-independent joint-angle hysteresis rep counting, dynamic left/right side selection, live coaching cues, and optional Web Audio rep chimes.
+- **Dual-Engine Pose Tracking:** Defaults to 30–60 FPS on-device MediaPipe WebGL, with an optional toggle to stream frames over WebSocket (`/api/pose`) to the Flask MoveNet backend when running full-stack.
+- **Workout Logger:** Full CRUD (create, edit, persistent delete), search, exercise filters, sorting, summary KPIs, and a responsive container-query table.
+- **Profile & Analytics:** Training streaks, Recharts recent volume and exercise breakdown charts, personal bests, and editable display name.
+- **Coach Blaze:** Persistent slide-out training assistant with quick-prompt chips, workout-log context awareness, optional Gemini API key support, and an on-device coaching fallback.
 
-The frontend uses React, TypeScript, and Vite. The backend uses Python and Flask for authentication and API routes, MongoDB for user and workout data, and TensorFlow's MoveNet for pose estimation. The Devpost write-up also describes the team's work connecting the live camera feed to the backend and building an AI coach.
+## Local Development
 
-## What we learned and what is next
+```bash
+# Frontend only (automatically uses on-device AI & local storage if backend isn't running)
+cd frontend
+npm install
+npm run dev
+# App available at http://localhost:5173
+```
 
-The original team worked through the challenges of connecting a live camera feed, Flask, and React. Future directions described on Devpost include supporting more exercises, such as bench press, and making the coach more adaptable to different lifestyles.
+## Full Stack (Docker — macOS & Linux)
 
-Environment files may contain credentials and are intentionally excluded from Git history. Keep local `.env` files out of commits.
+```bash
+cp backend/.env.example backend/.env   # fill in SECRET_KEY
+docker compose up --build
+# App available at http://localhost
+```
+
+For frontend-only iteration against the Docker backend:
+
+```bash
+# Terminal 1 — backend + mongo
+docker compose up mongo backend
+
+# Terminal 2 — Vite dev server (proxies /api + WebSocket)
+cd frontend && npm run dev
+```
+
+## Tests
+
+```bash
+# Frontend (Vitest — 72 tests)
+cd frontend && npm test
+
+# Backend (pytest — 64 unit tests)
+cd backend && pytest
+```

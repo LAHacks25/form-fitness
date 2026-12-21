@@ -31,6 +31,12 @@ import { useWorkoutSession } from "@/hooks/useWorkoutSession";
 import { api } from "@/lib/api";
 import { playRepCue } from "@/lib/pose/audioCues";
 import {
+  deleteReplayFromVault,
+  loadReplaysFromVault,
+  MAX_VAULT_REPLAYS,
+  saveReplayToVault,
+} from "@/lib/pose/replayStorage";
+import {
   revokeReplayUrl,
   type ReplaySession,
 } from "@/lib/pose/replayTypes";
@@ -57,7 +63,7 @@ import { cn } from "@/lib/utils";
 
 type StudioMode = "live" | "upload" | "replay";
 
-const MAX_REPLAYS = 5;
+const MAX_REPLAYS = MAX_VAULT_REPLAYS;
 
 function formatTimer(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -161,11 +167,14 @@ export default function Dashboard() {
     planCompletedRef.current = planCompleted;
   }, [planCompleted]);
 
-  // Replay sessions (most recent first, max 5)
+  // Replay sessions (most recent first, persisted in IndexedDB vault)
   const [replays, setReplays] = useState<ReplaySession[]>([]);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [isSavingReplay, setIsSavingReplay] = useState<boolean>(false);
   const [savedReplayIds, setSavedReplayIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [vaultSavedIds, setVaultSavedIds] = useState<Set<string>>(
     () => new Set()
   );
   const [isReanalyzing, setIsReanalyzing] = useState<boolean>(false);
@@ -173,15 +182,67 @@ export default function Dashboard() {
   const uploadedFilesByReplayRef = useRef<Map<string, File>>(new Map());
   const replaysRef = useRef<ReplaySession[]>([]);
   const reanalyzeAbortRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef<boolean>(true);
 
   useEffect(() => {
     replaysRef.current = replays;
   }, [replays]);
 
+  // Load persisted replays from the IndexedDB vault on mount
+  useEffect(() => {
+    isMountedRef.current = true;
+    let active = true;
+    void loadReplaysFromVault()
+      .then((stored) => {
+        if (!active || !isMountedRef.current) {
+          stored.forEach((item) => revokeReplayUrl(item));
+          return;
+        }
+        if (stored.length === 0) return;
+
+        setVaultSavedIds((prev) => {
+          const next = new Set(prev);
+          stored.forEach((item) => next.add(item.id));
+          return next;
+        });
+
+        setReplays((prev) => {
+          const existingIds = new Set(prev.map((item) => item.id));
+          const merged = [...prev];
+          for (const item of stored) {
+            if (existingIds.has(item.id)) {
+              revokeReplayUrl(item);
+            } else {
+              merged.push(item);
+            }
+          }
+          if (merged.length > MAX_REPLAYS) {
+            const evicted = merged.slice(MAX_REPLAYS);
+            evicted.forEach((item) => {
+              revokeReplayUrl(item);
+              uploadedFilesByReplayRef.current.delete(item.id);
+            });
+            return merged.slice(0, MAX_REPLAYS);
+          }
+          return merged;
+        });
+
+        setActiveReplayId((prev) => prev ?? stored[0].id);
+      })
+      .catch((err) => {
+        console.error("Dashboard: failed to load saved replays from vault:", err);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Cleanly revoke all replay object URLs, stop speech, and abort any in-flight reanalysis on unmount
   useEffect(() => {
     const uploadedFilesMap = uploadedFilesByReplayRef.current;
     return () => {
+      isMountedRef.current = false;
       if (resetFallbackTimerRef.current !== null) {
         clearTimeout(resetFallbackTimerRef.current);
         resetFallbackTimerRef.current = null;
@@ -584,7 +645,7 @@ export default function Dashboard() {
       uploadedFilesByReplayRef.current.set(replay.id, sourceFile);
     }
     setReplays((prev) => {
-      const next = [replay, ...prev];
+      const next = [replay, ...prev.filter((item) => item.id !== replay.id)];
       if (next.length > MAX_REPLAYS) {
         const evicted = next.slice(MAX_REPLAYS);
         evicted.forEach((item) => {
@@ -596,6 +657,59 @@ export default function Dashboard() {
       return next;
     });
     setActiveReplayId(replay.id);
+
+    void saveReplayToVault(replay, sourceFile)
+      .then(() => {
+        if (!isMountedRef.current) return;
+        setVaultSavedIds((prev) => {
+          const next = new Set(prev);
+          next.add(replay.id);
+          return next;
+        });
+      })
+      .catch((err) => {
+        console.error("Dashboard: failed to persist replay to vault:", err);
+      });
+  }, []);
+
+  const handleDeleteReplay = useCallback(async (id: string) => {
+    try {
+      await deleteReplayFromVault(id);
+    } catch (err) {
+      console.error("Dashboard: failed to delete replay from vault:", err);
+      toast.error("Couldn't delete form replay. Please try again.");
+      return;
+    }
+
+    const removed = replaysRef.current.find((item) => item.id === id);
+    revokeReplayUrl(removed);
+    uploadedFilesByReplayRef.current.delete(id);
+
+    const remaining = replaysRef.current.filter((item) => item.id !== id);
+    replaysRef.current = remaining;
+    setReplays(remaining);
+
+    setVaultSavedIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    setSavedReplayIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+
+    setActiveReplayId((prev) => {
+      if (prev !== id) return prev;
+      return remaining[0]?.id ?? null;
+    });
+    if (remaining.length === 0) {
+      setStudioMode("live");
+    }
+    toast.success("Form replay deleted");
   }, []);
 
   const handleRecordingComplete = useCallback(
@@ -1458,6 +1572,8 @@ export default function Dashboard() {
             onSaveToLog={handleSaveReplay}
             isSaving={isSavingReplay}
             isSaved={savedReplayIds.has(activeReplay.id)}
+            onDeleteReplay={(id) => void handleDeleteReplay(id)}
+            isSavedInVault={vaultSavedIds.has(activeReplay.id)}
             onBackToLive={() => setStudioMode("live")}
             onUploadAnother={() => setStudioMode("upload")}
             onReanalyze={() => void handleReanalyzeReplay()}

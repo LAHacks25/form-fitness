@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
+import NumberFlow from "@number-flow/react";
 import { toast } from "sonner";
 import {
   Plus,
@@ -14,7 +15,7 @@ import {
   Loader2,
   ChevronDown,
   AlertCircle,
-  Sparkles,
+  Zap,
   RotateCcw,
 } from "lucide-react";
 
@@ -22,8 +23,6 @@ import { api, type Workout } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -69,6 +68,22 @@ interface WorkoutDraft {
   date: string;
 }
 
+const IS_JSDOM =
+  typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent);
+
+function AnimatedCounter({
+  value,
+  className,
+}: {
+  value: number;
+  className?: string;
+}) {
+  if (IS_JSDOM) {
+    return <span className={className}>{value.toLocaleString()}</span>;
+  }
+  return <NumberFlow value={value} className={className} />;
+}
+
 function getTodayIso(): string {
   const now = new Date();
   const year = now.getFullYear();
@@ -94,22 +109,6 @@ function normalizeExerciseName(name: string): string {
   }
   if (lower.includes("squat")) return "Squat";
   return name.trim();
-}
-
-function getExerciseBadgeClasses(name: string): string {
-  const normalized = normalizeExerciseName(name);
-  switch (normalized) {
-    case "Push Up":
-      return "bg-violet-500/15 text-violet-300 border-violet-500/30";
-    case "Leg Raise":
-      return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
-    case "Shoulder Press":
-      return "bg-sky-500/15 text-sky-300 border-sky-500/30";
-    case "Squat":
-      return "bg-amber-500/15 text-amber-300 border-amber-500/30";
-    default:
-      return "bg-secondary text-secondary-foreground border-border";
-  }
 }
 
 function getWorkoutTotalReps(workout: Workout): number {
@@ -386,115 +385,136 @@ export default function WorkoutLogger() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-6xl mx-auto">
-      {/* Header row */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Header Row */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-[#242428] pb-5">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Workout Logger
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#8A8A93]">
+            LEDGER // SESSION ARCHIVE
+          </p>
+          <h1 className="font-heading text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-[#F4F4F0] mt-1">
+            TRAINING LOG
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Track sets, reps, and live AI sessions in one searchable log.
+          <p className="font-mono text-xs uppercase tracking-wider text-[#8A8A93] mt-1 tabular-nums">
+            {isLoading
+              ? "SYNCING TRAINING LEDGER..."
+              : `${workouts.length} ${workouts.length === 1 ? "ENTRY" : "ENTRIES"} RECORDED // ${filtered.length} SHOWN`}
           </p>
         </div>
         <Button
           type="button"
           onClick={openAddDialog}
-          className="gap-2 self-start sm:self-auto shadow-md shadow-primary/20"
+          className="gap-2 self-start sm:self-auto rounded-sm bg-[#D4FF00] text-[#0A0A0B] hover:bg-[#D4FF00]/90 font-mono text-xs font-bold uppercase tracking-wider px-4 h-9 border border-[#D4FF00]"
         >
-          <Plus className="size-4" />
+          <Plus className="size-4 stroke-[2.5]" aria-hidden="true" />
           Add Workout
         </Button>
       </div>
 
-      {/* Summary KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="border-border/80 bg-card/90">
-          <CardHeader className="flex flex-row items-center justify-between pb-1.5 space-y-0">
-            <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Total Sessions
-            </CardTitle>
-            <Dumbbell className="size-4 text-primary" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-7 w-14" data-slot="skeleton" />
-            ) : (
-              <p className="text-2xl font-bold tabular-nums text-foreground">
-                {kpis.totalSessions}
-              </p>
-            )}
-          </CardContent>
-        </Card>
+      {/* Flush 4-Column Hairline KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[#242428] border border-[#242428] rounded-sm overflow-hidden">
+        <div className="bg-[#121214] p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#8A8A93]">
+              TOTAL SESSIONS
+            </span>
+            <Dumbbell
+              className="size-3.5 text-[#D4FF00] shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+          {isLoading ? (
+            <Skeleton
+              className="h-9 w-16 rounded-sm bg-[#242428]"
+              data-slot="skeleton"
+            />
+          ) : (
+            <p className="font-mono text-3xl font-bold tabular-nums text-[#F4F4F0] leading-none">
+              <AnimatedCounter value={kpis.totalSessions} />
+            </p>
+          )}
+        </div>
 
-        <Card className="border-border/80 bg-card/90">
-          <CardHeader className="flex flex-row items-center justify-between pb-1.5 space-y-0">
-            <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Total Reps Volume
-            </CardTitle>
-            <Flame className="size-4 text-emerald-400" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-7 w-20" data-slot="skeleton" />
-            ) : (
-              <p className="text-2xl font-bold tabular-nums text-foreground">
-                {kpis.totalReps.toLocaleString()}
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        <div className="bg-[#121214] p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#8A8A93]">
+              VOLUME REPS
+            </span>
+            <Flame
+              className="size-3.5 text-[#D4FF00] shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+          {isLoading ? (
+            <Skeleton
+              className="h-9 w-24 rounded-sm bg-[#242428]"
+              data-slot="skeleton"
+            />
+          ) : (
+            <p className="font-mono text-3xl font-bold tabular-nums text-[#D4FF00] leading-none">
+              <AnimatedCounter value={kpis.totalReps} />
+            </p>
+          )}
+        </div>
 
-        <Card className="border-border/80 bg-card/90">
-          <CardHeader className="flex flex-row items-center justify-between pb-1.5 space-y-0">
-            <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Sessions This Week
-            </CardTitle>
-            <Calendar className="size-4 text-sky-400" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-7 w-12" data-slot="skeleton" />
-            ) : (
-              <p className="text-2xl font-bold tabular-nums text-foreground">
-                {kpis.sessionsThisWeek}
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        <div className="bg-[#121214] p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#8A8A93]">
+              THIS WEEK
+            </span>
+            <Calendar
+              className="size-3.5 text-[#8A8A93] shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+          {isLoading ? (
+            <Skeleton
+              className="h-9 w-14 rounded-sm bg-[#242428]"
+              data-slot="skeleton"
+            />
+          ) : (
+            <p className="font-mono text-3xl font-bold tabular-nums text-[#F4F4F0] leading-none">
+              <AnimatedCounter value={kpis.sessionsThisWeek} />
+            </p>
+          )}
+        </div>
 
-        <Card className="border-border/80 bg-card/90">
-          <CardHeader className="flex flex-row items-center justify-between pb-1.5 space-y-0">
-            <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Most Trained
-            </CardTitle>
-            <Trophy className="size-4 text-amber-400" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-7 w-28" data-slot="skeleton" />
-            ) : (
-              <p className="text-xl font-bold truncate text-foreground">
-                {kpis.mostTrained}
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        <div className="bg-[#121214] p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#8A8A93]">
+              TOP MOVEMENT
+            </span>
+            <Trophy
+              className="size-3.5 text-[#D4FF00] shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+          {isLoading ? (
+            <Skeleton
+              className="h-9 w-28 rounded-sm bg-[#242428]"
+              data-slot="skeleton"
+            />
+          ) : (
+            <p className="font-heading text-2xl sm:text-[28px] font-extrabold uppercase tracking-tight truncate text-[#F4F4F0] leading-none">
+              {kpis.mostTrained}
+            </p>
+          )}
+        </div>
       </div>
 
-      {/* Search, Filter Pills & Sort Toolbar */}
+      {/* Flush Hairline Filter & Search Toolbar */}
       <div
         role="search"
         aria-label="Filter logged workouts"
-        className="space-y-3"
+        className="border border-[#242428] bg-[#121214] rounded-sm overflow-hidden"
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {/* Accessible search input */}
+        {/* Top Row: Search Input & Sort Toggle */}
+        <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#242428]">
           <div className="relative flex-1 max-w-md">
             <Label htmlFor="workout-search" className="sr-only">
               Search workouts
             </Label>
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#8A8A93]"
               aria-hidden="true"
             />
             <Input
@@ -505,7 +525,7 @@ export default function WorkoutLogger() {
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              className="pl-9 pr-8 bg-card"
+              className="h-9 pl-9 pr-8 rounded-sm border-[#242428] bg-[#0A0A0B] font-mono text-xs text-[#F4F4F0] placeholder:text-[#8A8A93] focus-visible:border-[#D4FF00] focus-visible:ring-[#D4FF00]/40"
               placeholder="Search workouts..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -515,32 +535,31 @@ export default function WorkoutLogger() {
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search query"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-[#8A8A93] hover:text-[#F4F4F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4FF00]"
               >
                 <X className="size-3.5" />
               </button>
             )}
           </div>
 
-          {/* Sort toggle */}
           <div
-            className="inline-flex items-center rounded-lg border border-border bg-card p-1 self-start sm:self-auto"
+            className="inline-flex items-center rounded-sm border border-[#242428] bg-[#0A0A0B] p-0.5 self-start sm:self-auto"
             role="group"
             aria-label="Sort workouts"
           >
-            <span className="px-2 text-xs text-muted-foreground hidden sm:inline-flex items-center gap-1">
-              <ArrowUpDown className="size-3.5" aria-hidden="true" />
-              Sort:
+            <span className="px-2 font-mono text-[10px] uppercase tracking-widest text-[#8A8A93] hidden sm:inline-flex items-center gap-1">
+              <ArrowUpDown className="size-3" aria-hidden="true" />
+              SORT
             </span>
             <button
               type="button"
               aria-pressed={sortBy === "newest"}
               onClick={() => setSortBy("newest")}
               className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                "rounded-[2px] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4FF00]",
                 sortBy === "newest"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-[#D4FF00] text-[#0A0A0B]"
+                  : "text-[#8A8A93] hover:text-[#F4F4F0]"
               )}
             >
               Newest
@@ -550,10 +569,10 @@ export default function WorkoutLogger() {
               aria-pressed={sortBy === "most_reps"}
               onClick={() => setSortBy("most_reps")}
               className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                "rounded-[2px] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4FF00]",
                 sortBy === "most_reps"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-[#D4FF00] text-[#0A0A0B]"
+                  : "text-[#8A8A93] hover:text-[#F4F4F0]"
               )}
             >
               Most Reps
@@ -561,36 +580,38 @@ export default function WorkoutLogger() {
           </div>
         </div>
 
-        {/* Exercise filter pills */}
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label="Filter by exercise"
-        >
-          {FILTER_PILLS.map((pill) => {
-            const active = exerciseFilter === pill;
-            return (
-              <button
-                key={pill}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setExerciseFilter(pill)}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "border-primary bg-primary/20 text-foreground"
-                    : "border-border bg-card text-muted-foreground hover:border-border/80 hover:text-foreground"
-                )}
-              >
-                {pill}
-              </button>
-            );
-          })}
+        {/* Bottom Row: Segmented Movement Filter Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 bg-[#0A0A0B]">
+          <div
+            className="flex flex-wrap items-center gap-0"
+            role="group"
+            aria-label="Filter by exercise"
+          >
+            {FILTER_PILLS.map((pill) => {
+              const active = exerciseFilter === pill;
+              return (
+                <button
+                  key={pill}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setExerciseFilter(pill)}
+                  className={cn(
+                    "border-b-2 px-3 py-2.5 font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4FF00]",
+                    active
+                      ? "border-[#D4FF00] bg-[#D4FF00]/[0.07] text-[#D4FF00]"
+                      : "border-transparent text-[#8A8A93] hover:text-[#F4F4F0]"
+                  )}
+                >
+                  {pill}
+                </button>
+              );
+            })}
+          </div>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={clearFilters}
-              className="text-xs font-medium text-primary hover:underline ml-1"
+              className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#D4FF00] hover:underline px-2 py-1"
             >
               Reset
             </button>
@@ -598,87 +619,101 @@ export default function WorkoutLogger() {
         </div>
       </div>
 
-      {/* Main content: Loading / Error / Empty / Responsive Table */}
+      {/* Main Content: Error / Loading / Empty / Flush Responsive Table */}
       {loadError ? (
-        <Card className="border-destructive/40 bg-card">
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center gap-3">
-            <AlertCircle className="size-8 text-destructive" />
-            <div>
-              <p className="font-semibold text-foreground">{loadError}</p>
-              <p className="text-sm text-muted-foreground mt-1">
-                Please check your connection and try again.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={loadWorkouts}
-              className="gap-2 mt-1"
-            >
-              <RotateCcw className="size-4" />
-              Retry
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="rounded-sm border border-[#FF453A]/40 bg-[#121214] px-6 py-12 text-center flex flex-col items-center gap-3">
+          <AlertCircle className="size-8 text-[#FF453A]" />
+          <div>
+            <p className="font-heading text-xl uppercase tracking-tight font-bold text-[#F4F4F0]">
+              {loadError}
+            </p>
+            <p className="font-mono text-xs text-[#8A8A93] mt-1">
+              Check connection and retry ledger sync.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={loadWorkouts}
+            className="gap-2 mt-1 rounded-sm border-[#242428] bg-[#0A0A0B] text-[#F4F4F0] hover:bg-[#1E1E24] font-mono text-xs uppercase tracking-wider"
+          >
+            <RotateCcw className="size-3.5" />
+            Retry
+          </Button>
+        </div>
       ) : isLoading ? (
         <div
-          className="rounded-xl border border-border bg-card p-4 space-y-3"
+          className="rounded-sm border border-[#242428] bg-[#121214] divide-y divide-[#242428]"
           aria-busy="true"
           aria-label="Loading workouts"
         >
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="flex items-center justify-between gap-4 py-2 border-b border-border/60 last:border-0"
+              className="flex items-center justify-between gap-4 px-4 py-3.5"
             >
-              <Skeleton className="h-4 w-40" data-slot="skeleton" />
-              <Skeleton className="h-5 w-44 hidden sm:block" data-slot="skeleton" />
-              <Skeleton className="h-4 w-16" data-slot="skeleton" />
-              <Skeleton className="h-4 w-24 hidden md:block" data-slot="skeleton" />
-              <Skeleton className="h-8 w-20" data-slot="skeleton" />
+              <Skeleton
+                className="h-4 w-40 rounded-sm bg-[#242428]"
+                data-slot="skeleton"
+              />
+              <Skeleton
+                className="h-5 w-44 hidden sm:block rounded-sm bg-[#242428]"
+                data-slot="skeleton"
+              />
+              <Skeleton
+                className="h-4 w-16 rounded-sm bg-[#242428]"
+                data-slot="skeleton"
+              />
+              <Skeleton
+                className="h-4 w-24 hidden md:block rounded-sm bg-[#242428]"
+                data-slot="skeleton"
+              />
+              <Skeleton
+                className="h-8 w-20 rounded-sm bg-[#242428]"
+                data-slot="skeleton"
+              />
             </div>
           ))}
         </div>
       ) : workouts.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card/60 px-6 py-16 text-center">
-          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary">
-            <Dumbbell className="size-6" aria-hidden="true" />
+        <div className="rounded-sm border border-dashed border-[#242428] bg-[#121214] px-6 py-16 text-center">
+          <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-sm border border-[#D4FF00]/40 bg-[#D4FF00]/10 text-[#D4FF00]">
+            <Dumbbell className="size-5" aria-hidden="true" />
           </div>
-          <p className="text-lg font-semibold text-foreground">
+          <p className="font-heading text-2xl font-bold uppercase tracking-tight text-[#F4F4F0]">
             No workouts logged yet
           </p>
-          <p className="mt-1 text-sm text-muted-foreground max-w-md mx-auto">
-            Log your first session to start tracking your volume, personal
-            bests, and weekly consistency.
+          <p className="mt-1.5 text-sm text-[#8A8A93] max-w-md mx-auto">
+            Log your first session to start tracking volume, personal bests, and
+            weekly consistency.
           </p>
           <Button
             type="button"
             onClick={openAddDialog}
-            className="mt-5 gap-2"
+            className="mt-5 gap-2 rounded-sm bg-[#D4FF00] text-[#0A0A0B] hover:bg-[#D4FF00]/90 font-mono text-xs font-bold uppercase tracking-wider"
           >
-            <Plus className="size-4" />
+            <Plus className="size-4 stroke-[2.5]" />
             Log Your First Workout
           </Button>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card px-6 py-14 text-center">
-          <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-            <Search className="size-5" aria-hidden="true" />
+        <div className="rounded-sm border border-[#242428] bg-[#121214] px-6 py-14 text-center">
+          <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-sm border border-[#242428] bg-[#0A0A0B] text-[#8A8A93]">
+            <Search className="size-4" aria-hidden="true" />
           </div>
-          <p className="text-lg font-semibold text-foreground">
+          <p className="font-heading text-2xl font-bold uppercase tracking-tight text-[#F4F4F0]">
             No workouts match your search
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Try a different title, exercise filter, or clear your active
-            filters.
+          <p className="mt-1 text-sm text-[#8A8A93]">
+            Try a different title, movement filter, or clear active filters.
           </p>
           <Button
             type="button"
             variant="outline"
             onClick={clearFilters}
-            className="mt-4 gap-2"
+            className="mt-4 gap-2 rounded-sm border-[#242428] bg-[#0A0A0B] text-[#F4F4F0] hover:border-[#D4FF00] hover:text-[#D4FF00] font-mono text-xs uppercase tracking-wider"
           >
-            <RotateCcw className="size-4" />
+            <RotateCcw className="size-3.5" />
             Clear filters
           </Button>
         </div>
@@ -687,27 +722,42 @@ export default function WorkoutLogger() {
           tabIndex={0}
           role="region"
           aria-labelledby="workout-table-caption"
-          className="responsive-table-wrapper rounded-xl border border-border bg-card"
+          className="responsive-table-wrapper rounded-sm border border-[#242428] bg-[#121214]"
         >
           <table className="w-full text-sm">
             <caption id="workout-table-caption" className="sr-only">
               Logged workouts
             </caption>
-            <thead>
-              <tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
-                <th scope="col" className="px-4 py-3 text-left font-medium">
+            <thead className="bg-[#0A0A0B]">
+              <tr className="border-b border-[#242428] font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]">
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-left font-semibold bg-[#0A0A0B]"
+                >
                   Workout
                 </th>
-                <th scope="col" className="px-4 py-3 text-left font-medium">
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-left font-semibold bg-[#0A0A0B]"
+                >
                   Exercises
                 </th>
-                <th scope="col" className="px-4 py-3 text-left font-medium">
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-left font-semibold bg-[#0A0A0B]"
+                >
                   Total Reps
                 </th>
-                <th scope="col" className="px-4 py-3 text-left font-medium">
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-left font-semibold bg-[#0A0A0B]"
+                >
                   Date
                 </th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-right font-semibold bg-[#0A0A0B]"
+                >
                   Actions
                 </th>
               </tr>
@@ -719,25 +769,24 @@ export default function WorkoutLogger() {
                 return (
                   <tr
                     key={w.id}
-                    className="border-b border-border/60 last:border-0 hover:bg-muted/30 transition-colors"
+                    className="border-b border-[#242428] last:border-0 transition-colors"
                   >
                     <th
                       scope="row"
-                      className="px-4 py-3.5 text-left font-medium text-foreground align-middle"
+                      className="px-4 py-3.5 text-left font-medium text-[#F4F4F0] align-middle"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <span>{w.title}</span>
+                        <span className="font-medium text-[#F4F4F0]">
+                          {w.title}
+                        </span>
                         {w.source === "live" && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] px-1.5 py-0 h-4 border-emerald-500/40 bg-emerald-500/10 text-emerald-300 gap-1"
-                          >
-                            <Sparkles className="size-2.5" />
-                            Live AI
+                          <span className="inline-flex items-center gap-1 rounded-sm border border-[#D4FF00]/40 bg-[#D4FF00]/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#D4FF00]">
+                            <Zap className="size-2.5" aria-hidden="true" />
+                            LIVE AI
                             {typeof w.accuracy === "number"
                               ? ` · ${Math.round(w.accuracy)}%`
                               : ""}
-                          </Badge>
+                          </span>
                         )}
                       </div>
                     </th>
@@ -751,17 +800,21 @@ export default function WorkoutLogger() {
                           {w.exercises.map((ex, idx) => (
                             <span
                               key={`${w.id}-ex-${idx}`}
-                              className={cn(
-                                "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
-                                getExerciseBadgeClasses(ex.exercise)
-                              )}
+                              className="inline-flex items-center gap-1.5 rounded-sm border border-[#242428] bg-[#0A0A0B] px-2 py-0.5 font-mono text-xs text-[#F4F4F0] whitespace-nowrap"
                             >
-                              {ex.exercise} · {ex.sets}×{ex.reps}
+                              <span
+                                className="size-1.5 shrink-0 bg-[#D4FF00]"
+                                aria-hidden="true"
+                              />
+                              <span>{ex.exercise}</span>
+                              <span className="text-[#8A8A93]">
+                                {ex.sets}×{ex.reps}
+                              </span>
                             </span>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="font-mono text-[#8A8A93]">—</span>
                       )}
                     </td>
 
@@ -769,17 +822,17 @@ export default function WorkoutLogger() {
                       data-label="Total Reps"
                       className="px-4 py-3.5 align-middle whitespace-nowrap"
                     >
-                      <span className="font-semibold tabular-nums text-foreground">
+                      <span className="font-mono font-bold tabular-nums text-[#F4F4F0]">
                         {totalReps.toLocaleString()}
                       </span>
-                      <span className="ml-1 text-xs text-muted-foreground">
+                      <span className="ml-1.5 font-mono text-[11px] uppercase text-[#8A8A93]">
                         reps
                       </span>
                     </td>
 
                     <td
                       data-label="Date"
-                      className="px-4 py-3.5 text-muted-foreground align-middle whitespace-nowrap"
+                      className="px-4 py-3.5 font-mono text-xs text-[#8A8A93] align-middle whitespace-nowrap tabular-nums"
                     >
                       {formatReadableDate(w.date)}
                     </td>
@@ -795,20 +848,20 @@ export default function WorkoutLogger() {
                           size="sm"
                           onClick={() => openEditDialog(w)}
                           aria-label={`Edit ${w.title}`}
-                          className="h-8 gap-1.5 px-2.5"
+                          className="h-8 gap-1.5 px-2.5 rounded-sm border-[#242428] bg-[#0A0A0B] text-[#F4F4F0] hover:border-[#F4F4F0]/40 hover:bg-[#1C1C21] font-mono text-[11px] uppercase tracking-wider"
                         >
-                          <Pencil className="size-3.5" />
+                          <Pencil className="size-3" />
                           <span>Edit</span>
                         </Button>
                         <Button
                           type="button"
-                          variant="destructive"
+                          variant="outline"
                           size="sm"
                           onClick={() => setDeleteTarget(w)}
                           aria-label={`Delete ${w.title}`}
-                          className="h-8 gap-1.5 px-2.5"
+                          className="h-8 gap-1.5 px-2.5 rounded-sm border-[#FF453A]/40 bg-[#FF453A]/10 text-[#FF453A] hover:bg-[#FF453A] hover:text-[#0A0A0B] font-mono text-[11px] uppercase tracking-wider"
                         >
-                          <Trash2 className="size-3.5" />
+                          <Trash2 className="size-3" />
                           <span>Delete</span>
                         </Button>
                       </div>
@@ -823,15 +876,15 @@ export default function WorkoutLogger() {
 
       {/* Add / Edit Workout Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-sm border-[#242428] bg-[#121214] text-[#F4F4F0]">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="font-heading text-2xl font-extrabold uppercase tracking-tight text-[#F4F4F0]">
               {editingId ? "Edit Workout" : "Add Workout"}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="font-mono text-xs text-[#8A8A93]">
               {editingId
-                ? "Update the workout title, date, or exercises below."
-                : "Log a training session with sets and reps for each exercise."}
+                ? "Update session title, date, or movement volume below."
+                : "Log a training session with sets and reps per movement."}
             </DialogDescription>
           </DialogHeader>
 
@@ -844,8 +897,11 @@ export default function WorkoutLogger() {
             {/* Title & Date */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="workout-title">
-                  Title <span className="text-destructive">*</span>
+                <Label
+                  htmlFor="workout-title"
+                  className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]"
+                >
+                  Title <span className="text-[#FF453A]">*</span>
                 </Label>
                 <Input
                   ref={titleInputRef}
@@ -858,6 +914,7 @@ export default function WorkoutLogger() {
                   aria-describedby={
                     titleError ? "workout-title-error" : undefined
                   }
+                  className="rounded-sm border-[#242428] bg-[#0A0A0B] text-[#F4F4F0] placeholder:text-[#8A8A93] focus-visible:border-[#D4FF00] focus-visible:ring-[#D4FF00]/40"
                   onChange={(e) => {
                     setDraft((w) => ({ ...w, title: e.target.value }));
                     if (titleError && e.target.value.trim()) {
@@ -869,7 +926,7 @@ export default function WorkoutLogger() {
                   <p
                     id="workout-title-error"
                     role="alert"
-                    className="text-xs text-destructive"
+                    className="font-mono text-xs text-[#FF453A]"
                   >
                     {titleError}
                   </p>
@@ -877,13 +934,19 @@ export default function WorkoutLogger() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="workout-date">Date</Label>
+                <Label
+                  htmlFor="workout-date"
+                  className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]"
+                >
+                  Date
+                </Label>
                 <Input
                   id="workout-date"
                   name="date"
                   type="date"
                   required
                   value={draft.date}
+                  className="rounded-sm border-[#242428] bg-[#0A0A0B] font-mono text-xs text-[#F4F4F0] focus-visible:border-[#D4FF00] focus-visible:ring-[#D4FF00]/40"
                   onChange={(e) =>
                     setDraft((w) => ({ ...w, date: e.target.value }))
                   }
@@ -892,21 +955,24 @@ export default function WorkoutLogger() {
             </div>
 
             {/* Add exercise builder */}
-            <fieldset className="rounded-xl border border-border bg-secondary/25 p-4 space-y-3">
-              <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <fieldset className="rounded-sm border border-[#242428] bg-[#0A0A0B] p-4 space-y-3">
+              <legend className="px-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
                 Add Exercise
               </legend>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <div className="space-y-1 sm:col-span-6">
-                  <Label htmlFor="ex-exercise" className="text-xs">
+                  <Label
+                    htmlFor="ex-exercise"
+                    className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]"
+                  >
                     Exercise
                   </Label>
                   <div className="relative">
                     <select
                       id="ex-exercise"
                       name="exercise"
-                      className="w-full h-9 appearance-none rounded-lg border border-input bg-card pl-3 pr-8 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full h-9 appearance-none rounded-sm border border-[#242428] bg-[#121214] pl-3 pr-8 text-sm text-[#F4F4F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4FF00]"
                       value={exercise}
                       onChange={(e) => setExercise(e.target.value)}
                     >
@@ -914,21 +980,24 @@ export default function WorkoutLogger() {
                         <option
                           key={ex}
                           value={ex}
-                          className="bg-popover text-popover-foreground"
+                          className="bg-[#121214] text-[#F4F4F0]"
                         >
                           {ex}
                         </option>
                       ))}
                     </select>
                     <ChevronDown
-                      className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                      className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[#8A8A93]"
                       aria-hidden="true"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1 sm:col-span-3">
-                  <Label htmlFor="ex-sets" className="text-xs">
+                  <Label
+                    htmlFor="ex-sets"
+                    className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]"
+                  >
                     Sets
                   </Label>
                   <Input
@@ -939,12 +1008,16 @@ export default function WorkoutLogger() {
                     min={1}
                     max={50}
                     value={sets}
+                    className="rounded-sm border-[#242428] bg-[#121214] font-mono tabular-nums text-[#F4F4F0]"
                     onChange={(e) => setSets(Math.max(1, +e.target.value || 1))}
                   />
                 </div>
 
                 <div className="space-y-1 sm:col-span-3">
-                  <Label htmlFor="ex-reps" className="text-xs">
+                  <Label
+                    htmlFor="ex-reps"
+                    className="font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]"
+                  >
                     Reps
                   </Label>
                   <Input
@@ -955,6 +1028,7 @@ export default function WorkoutLogger() {
                     min={1}
                     max={500}
                     value={reps}
+                    className="rounded-sm border-[#242428] bg-[#121214] font-mono tabular-nums text-[#F4F4F0]"
                     onChange={(e) => setReps(Math.max(1, +e.target.value || 1))}
                   />
                 </div>
@@ -965,7 +1039,7 @@ export default function WorkoutLogger() {
                 variant="outline"
                 size="sm"
                 onClick={addExerciseToList}
-                className="gap-1.5"
+                className="gap-1.5 rounded-sm border-[#D4FF00]/50 bg-[#D4FF00]/10 text-[#D4FF00] hover:bg-[#D4FF00] hover:text-[#0A0A0B] font-mono text-xs uppercase tracking-wider"
               >
                 <Plus className="size-3.5" />
                 Add Exercise
@@ -974,12 +1048,10 @@ export default function WorkoutLogger() {
 
             {/* Added exercises list */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-medium">
-                  Exercises ({draft.exercises.length})
-                </span>
+              <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-[#8A8A93]">
+                <span>Exercises ({draft.exercises.length})</span>
                 {draft.exercises.length > 0 && (
-                  <span className="tabular-nums">
+                  <span className="tabular-nums text-[#D4FF00]">
                     Total:{" "}
                     {draft.exercises.reduce(
                       (sum, ex) => sum + ex.sets * ex.reps,
@@ -991,25 +1063,24 @@ export default function WorkoutLogger() {
               </div>
 
               {draft.exercises.length > 0 ? (
-                <ul className="space-y-1.5 rounded-xl border border-border bg-card/70 p-2.5">
+                <ul className="divide-y divide-[#242428] rounded-sm border border-[#242428] bg-[#0A0A0B]">
                   {draft.exercises.map((ex, i) => (
                     <li
                       key={`${ex.exercise}-${i}`}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-secondary/40 px-3 py-2 text-sm"
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium",
-                            getExerciseBadgeClasses(ex.exercise)
-                          )}
-                        >
+                        <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#242428] bg-[#121214] px-2 py-0.5 font-mono text-xs text-[#F4F4F0]">
+                          <span
+                            className="size-1.5 bg-[#D4FF00] shrink-0"
+                            aria-hidden="true"
+                          />
                           {ex.exercise}
                         </span>
-                        <span className="text-foreground font-medium tabular-nums">
+                        <span className="font-mono text-xs font-semibold text-[#F4F4F0] tabular-nums">
                           {ex.sets} × {ex.reps}
                         </span>
-                        <span className="text-xs text-muted-foreground tabular-nums">
+                        <span className="font-mono text-xs text-[#8A8A93] tabular-nums">
                           ({ex.sets * ex.reps} reps)
                         </span>
                       </div>
@@ -1019,7 +1090,7 @@ export default function WorkoutLogger() {
                         size="icon-sm"
                         onClick={() => removeExerciseFromList(i)}
                         aria-label={`Remove ${ex.exercise}`}
-                        className="size-7 text-muted-foreground hover:text-destructive"
+                        className="size-7 rounded-sm text-[#8A8A93] hover:text-[#FF453A] hover:bg-[#FF453A]/10"
                       >
                         <X className="size-4" />
                       </Button>
@@ -1027,29 +1098,34 @@ export default function WorkoutLogger() {
                   ))}
                 </ul>
               ) : (
-                <p className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-                  No exercises added yet. Select an exercise above and click Add
+                <p className="rounded-sm border border-dashed border-[#242428] bg-[#0A0A0B] px-3 py-4 text-center font-mono text-xs text-[#8A8A93]">
+                  No exercises added yet. Select a movement above and click Add
                   Exercise.
                 </p>
               )}
 
               {exercisesError && (
-                <p role="alert" className="text-xs text-destructive">
+                <p role="alert" className="font-mono text-xs text-[#FF453A]">
                   {exercisesError}
                 </p>
               )}
             </div>
 
-            <DialogFooter>
+            <DialogFooter className="gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setDialogOpen(false)}
                 disabled={isSaving}
+                className="rounded-sm border-[#242428] bg-[#0A0A0B] text-[#F4F4F0] hover:bg-[#1E1E24] font-mono text-xs uppercase tracking-wider"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSaving} className="gap-2">
+              <Button
+                type="submit"
+                disabled={isSaving}
+                className="gap-2 rounded-sm bg-[#D4FF00] text-[#0A0A0B] hover:bg-[#D4FF00]/90 font-mono text-xs font-bold uppercase tracking-wider"
+              >
                 {isSaving && <Loader2 className="size-4 animate-spin" />}
                 {isSaving
                   ? "Saving..."
@@ -1067,19 +1143,23 @@ export default function WorkoutLogger() {
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-sm border-[#242428] bg-[#121214] text-[#F4F4F0]">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this workout?</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogTitle className="font-heading text-2xl font-extrabold uppercase tracking-tight text-[#F4F4F0]">
+              Delete this workout?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-[#8A8A93]">
               {deleteTarget
                 ? `This permanently removes "${deleteTarget.title}" from your log. This can't be undone.`
                 : "This permanently removes the entry from your log. This can't be undone."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-sm border-[#242428] bg-[#0A0A0B] text-[#F4F4F0] hover:bg-[#1E1E24] font-mono text-xs uppercase tracking-wider">
+              Cancel
+            </AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="rounded-sm bg-[#FF453A] text-[#0A0A0B] hover:bg-[#FF453A]/90 font-mono text-xs font-bold uppercase tracking-wider"
               onClick={handleDeleteConfirmed}
             >
               Delete

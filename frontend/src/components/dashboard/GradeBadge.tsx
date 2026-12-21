@@ -3,16 +3,16 @@ import { cn } from "@/lib/utils";
 
 interface GradeBadgeProps {
   grade: string;
-  /** Optional visual style; "overlay" adds glassmorphic surface for HUD use on video. */
+  /** Optional visual style; "overlay" uses high-contrast matte carbon surface for video HUD use. */
   variant?: "default" | "overlay";
   className?: string;
 }
 
 /**
  * Grade color & icon mapping (WCAG 1.4.1 — never rely on color alone):
- *   GOOD → green + CheckCircle2
- *   BAD  → red + AlertTriangle
- *   else → yellow + Activity (READY / neutral fallback)
+ *   GOOD → Volt Acid Lime (#D4FF00) + CheckCircle2 (with semantic green token)
+ *   BAD  → Signal Vermilion (#FF453A) + AlertTriangle (with semantic red token)
+ *   else → Neutral Carbon/Steel + Activity (READY / neutral fallback, semantic yellow token)
  */
 function getGradeConfig(grade: string, variant: "default" | "overlay") {
   const normalized = grade.trim().toUpperCase();
@@ -23,8 +23,8 @@ function getGradeConfig(grade: string, variant: "default" | "overlay") {
       Icon: CheckCircle2,
       colors:
         variant === "overlay"
-          ? "backdrop-blur-md bg-green-950/75 text-green-300 border-green-400/40 shadow-lg"
-          : "bg-green-500/15 text-green-400 border-green-500/30",
+          ? "border-[#D4FF00]/75 bg-[#0A0A0B]/92 text-[#D4FF00] accent-green-400"
+          : "border-[#D4FF00]/55 bg-[#D4FF00]/12 text-[#D4FF00] accent-green-400",
     };
   }
 
@@ -34,8 +34,8 @@ function getGradeConfig(grade: string, variant: "default" | "overlay") {
       Icon: AlertTriangle,
       colors:
         variant === "overlay"
-          ? "backdrop-blur-md bg-red-950/75 text-red-300 border-red-400/40 shadow-lg"
-          : "bg-red-500/15 text-red-400 border-red-500/30",
+          ? "border-[#FF453A]/80 bg-[#0A0A0B]/92 text-[#FF453A] accent-red-400"
+          : "border-[#FF453A]/55 bg-[#FF453A]/12 text-[#FF453A] accent-red-400",
     };
   }
 
@@ -44,14 +44,13 @@ function getGradeConfig(grade: string, variant: "default" | "overlay") {
     Icon: Activity,
     colors:
       variant === "overlay"
-        ? "backdrop-blur-md bg-yellow-950/70 text-yellow-300 border-yellow-400/35 shadow-lg"
-        : "bg-yellow-500/15 text-yellow-400 border-yellow-500/30",
+        ? "border-[#242428] bg-[#0A0A0B]/92 text-[#F4F4F0]/80 accent-yellow-400"
+        : "border-[#242428] bg-[#18181B] text-[#8A8A93] accent-yellow-400",
   };
 }
 
 /**
- * GradeBadge — accessible icon + color-coded badge for exercise form grade.
- * GOOD → green, BAD → red, READY/unexpected → yellow (UI-08, WCAG 1.4.1).
+ * GradeBadge — crisp square-bevel monospace telemetry badge with WCAG 1.4.1 icons (UI-08).
  */
 export function GradeBadge({
   grade,
@@ -65,7 +64,7 @@ export function GradeBadge({
       role="status"
       aria-label={`Form grade: ${label}`}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wider",
+        "inline-flex items-center justify-center gap-1.5 rounded-sm border px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-widest",
         colors,
         className
       )}

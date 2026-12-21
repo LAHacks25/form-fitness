@@ -1,7 +1,10 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import {
+  AlertTriangle,
   Camera,
+  CheckCircle2,
   Cpu,
+  Crosshair,
   Loader2,
   Server,
   Square,
@@ -91,6 +94,8 @@ interface VideoCardProps {
    * Feeds useWorkoutSession so cumulative rep accounting tracks boundaries cleanly.
    */
   onConnectionChange?: (connected: boolean) => void;
+  /** Optional wrapper class overrides (e.g. flush borderless mount inside studio grid). */
+  className?: string;
 }
 
 // Server WS capture defaults (D-10)
@@ -169,6 +174,7 @@ export function VideoCard({
   resetSignal = 0,
   onMetrics,
   onConnectionChange,
+  className,
 }: VideoCardProps) {
   const [videoState, setVideoState] = useState<VideoState>("idle");
   const [errorKind, setErrorKind] = useState<ErrorKind>("camera");
@@ -837,46 +843,88 @@ export function VideoCard({
     : null;
 
   return (
-    <div className="relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
-      {/* Studio video monitor */}
-      <div className="relative flex aspect-video w-full items-center justify-center bg-zinc-950">
-        {/* Idle state */}
+    <div
+      className={cn(
+        "relative flex flex-col overflow-hidden rounded-sm border border-border bg-[#0A0A0B]",
+        className
+      )}
+    >
+      {/* Hardware Studio Monitor */}
+      <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#0A0A0B]">
+        {/* Subtle viewfinder corner brackets (+ ticks) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-3 z-10"
+        >
+          {/* Top-left bracket */}
+          <span className="absolute top-0 left-0 h-4 w-4 border-t border-l border-white/25" />
+          {/* Top-right bracket */}
+          <span className="absolute top-0 right-0 h-4 w-4 border-t border-r border-white/25" />
+          {/* Bottom-left bracket */}
+          <span className="absolute bottom-0 left-0 h-4 w-4 border-b border-l border-white/25" />
+          {/* Bottom-right bracket */}
+          <span className="absolute right-0 bottom-0 h-4 w-4 border-r border-b border-white/25" />
+        </div>
+
+        {/* Idle state: architectural viewfinder grid */}
         {videoState === "idle" && (
-          <div className="flex flex-col items-center gap-4 p-6 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
-              <Camera className="h-7 w-7" aria-hidden="true" />
+          <div
+            className="relative flex h-full w-full flex-col items-center justify-center gap-5 p-6 text-center"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)",
+              backgroundSize: "36px 36px",
+            }}
+          >
+            {/* Center optical reticle mark */}
+            <div
+              className={cn(
+                "flex h-12 w-12 items-center justify-center rounded-sm border bg-[#121214]",
+                active
+                  ? "border-[#D4FF00]/60 text-[#D4FF00]"
+                  : "border-[#242428] text-[#8A8A93]"
+              )}
+            >
+              <Crosshair className="h-5 w-5" aria-hidden="true" />
             </div>
+
             <div className="space-y-1.5">
-              <p className="text-sm font-medium text-foreground">
-                {activeExerciseConfig
-                  ? `Ready for ${activeExerciseConfig.label}`
-                  : "Live Form Coaching Studio"}
+              <p className="font-heading text-xl font-bold uppercase tracking-wider text-[#F4F4F0] sm:text-2xl">
+                {active && activeExerciseConfig
+                  ? `CAMERA READY // ${activeExerciseConfig.label}`
+                  : active
+                    ? "CAMERA READY"
+                    : "SELECT A MOVEMENT TO ARM CAMERA"}
               </p>
-              <p className="max-w-sm text-sm text-muted-foreground">
-                Pick an exercise and press Start Camera to begin form coaching.
+              <p className="max-w-md font-sans text-xs text-[#8A8A93]">
+                {active
+                  ? "Position yourself in frame and press Start Camera for real-time biomechanical tracking."
+                  : "Pick an exercise above to arm the camera and launch live pose coaching."}
               </p>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-1">
+
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#242428] bg-[#121214] px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-[#8A8A93]">
                 {engineMode === "local" ? (
                   <>
-                    <Cpu className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                    <span>On-Device MediaPipe AI · Private &amp; Instant</span>
+                    <Cpu className="h-3 w-3 text-[#D4FF00]" aria-hidden="true" />
+                    <span>ON-DEVICE MEDIAPIPE AI // PRIVATE &amp; LOCAL</span>
                   </>
                 ) : (
                   <>
-                    <Server className="h-3 w-3 text-primary" aria-hidden="true" />
-                    <span>Server MoveNet WebSocket</span>
+                    <Server className="h-3 w-3 text-[#D4FF00]" aria-hidden="true" />
+                    <span>SERVER MOVENET // WEBSOCKET</span>
                   </>
                 )}
               </span>
             </div>
+
             <Button
               variant="default"
               size="lg"
               onClick={() => void handleStart()}
               disabled={!active}
-              className="gap-2 px-6 font-semibold"
+              className="h-10 gap-2 rounded-sm bg-[#D4FF00] px-6 font-mono text-xs font-bold uppercase tracking-widest text-[#0A0A0B] hover:bg-[#D4FF00]/90 disabled:bg-[#18181B] disabled:text-[#8A8A93] disabled:opacity-100"
             >
               <Camera className="h-4 w-4" aria-hidden="true" />
               Start Camera
@@ -887,13 +935,13 @@ export function VideoCard({
         {/* Requesting state — getUserMedia prompt showing */}
         {videoState === "requesting" && (
           <>
-            <Skeleton className="absolute inset-0 h-full w-full rounded-none" />
-            <div className="relative z-10 flex flex-col items-center gap-3 rounded-xl border border-border bg-card/90 px-5 py-4">
+            <Skeleton className="absolute inset-0 h-full w-full rounded-none bg-[#121214]" />
+            <div className="relative z-10 flex flex-col items-center gap-3 rounded-sm border border-[#242428] bg-[#0A0A0B]/95 px-6 py-5">
               <Loader2
-                className="h-5 w-5 animate-spin text-primary"
+                className="h-5 w-5 animate-spin text-[#D4FF00]"
                 aria-hidden="true"
               />
-              <p className="text-sm font-medium text-foreground">
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#F4F4F0]">
                 Waiting for camera access…
               </p>
             </div>
@@ -911,32 +959,27 @@ export function VideoCard({
               className="absolute inset-0 h-full w-full object-cover"
               style={{ transform: "scaleX(-1)" }}
             />
-            {/* Glowing skeleton canvas (mirrored mathematically in drawPoseOverlay so angle labels stay readable) */}
+            {/* Machined biomechanical telemetry canvas (mirrored in drawPoseOverlay so angle tags stay readable) */}
             <canvas
               ref={overlayRef}
               className="pointer-events-none absolute inset-0 h-full w-full"
             />
 
-            {/* Top-left HUD: Live status pill + audio toggle + stop camera */}
-            <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2">
-              <div
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold tracking-wider text-white shadow-md",
-                  "backdrop-blur-md bg-black/60"
-                )}
-              >
+            {/* Top-left HUD: Crisp opaque carbon telemetry bar + mute + STOP */}
+            <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex h-7 items-center gap-2 rounded-sm border border-[#242428] bg-[#0A0A0B]/90 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#F4F4F0]">
                 <span
                   className={cn(
                     "h-2 w-2 rounded-full",
                     videoState === "reconnecting"
-                      ? "animate-pulse bg-amber-400"
-                      : "animate-pulse bg-emerald-400"
+                      ? "animate-pulse bg-[#FF453A]"
+                      : "animate-pulse bg-[#D4FF00]"
                   )}
                 />
                 <span className="tabular-nums">
                   {videoState === "reconnecting"
                     ? "RECONNECTING"
-                    : `LIVE${liveFps > 0 ? ` · ${liveFps} FPS` : ""} · ${
+                    : `LIVE${liveFps > 0 ? ` // ${liveFps} FPS` : ""} // ${
                         engineMode === "local" ? "ON-DEVICE AI" : "SERVER MOVENET"
                       }`}
                 </span>
@@ -949,12 +992,12 @@ export function VideoCard({
                 onClick={handleSoundToggle}
                 aria-label={isSoundOn ? "Mute audio cues" : "Enable audio cues"}
                 aria-pressed={isSoundOn}
-                className="h-8 w-8 rounded-full border-white/20 bg-black/55 text-white backdrop-blur-md hover:bg-black/75 hover:text-white"
+                className="h-7 w-7 rounded-sm border-[#242428] bg-[#0A0A0B]/90 text-[#F4F4F0] hover:border-[#D4FF00]/70 hover:bg-[#18181B] hover:text-[#D4FF00]"
               >
                 {isSoundOn ? (
-                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Volume2 className="h-3.5 w-3.5 text-[#D4FF00]" aria-hidden="true" />
                 ) : (
-                  <VolumeX className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                  <VolumeX className="h-3.5 w-3.5 text-[#8A8A93]" aria-hidden="true" />
                 )}
               </Button>
 
@@ -963,64 +1006,80 @@ export function VideoCard({
                 variant="outline"
                 size="sm"
                 onClick={handleStop}
-                className="h-8 gap-1.5 rounded-full border-white/20 bg-black/55 px-3 text-xs font-medium text-white backdrop-blur-md hover:bg-red-950/80 hover:border-red-400/40 hover:text-white"
+                aria-label="Stop camera"
+                className="h-7 gap-1.5 rounded-sm border-[#242428] bg-[#0A0A0B]/90 px-2.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#F4F4F0] hover:border-[#FF453A]/80 hover:bg-[#FF453A]/15 hover:text-[#FF453A]"
               >
-                <Square className="h-3 w-3 fill-current" aria-hidden="true" />
-                Stop Camera
+                <Square className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                STOP
               </Button>
             </div>
 
-            {/* Top-right HUD: Glassmorphic GradeBadge pill */}
-            <div className="absolute top-3 right-3 z-10">
+            {/* Top-right HUD: Sharp GradeBadge */}
+            <div className="absolute top-3 right-3 z-20">
               <GradeBadge
                 grade={currentGrade || "READY"}
                 variant="overlay"
               />
             </div>
 
-            {/* Model warm-up badge (shown while camera preview is already live) */}
+            {/* Model warm-up banner (shown while camera preview is already live) */}
             {modelLoading && (
-              <div className="absolute top-14 left-1/2 z-10 -translate-x-1/2">
-                <div className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-black/75 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md">
+              <div className="absolute top-12 left-1/2 z-20 -translate-x-1/2">
+                <div className="inline-flex items-center gap-2 rounded-sm border border-[#D4FF00]/50 bg-[#0A0A0B]/92 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#D4FF00]">
                   <Loader2
-                    className="h-3.5 w-3.5 animate-spin text-primary"
+                    className="h-3.5 w-3.5 animate-spin text-[#D4FF00]"
                     aria-hidden="true"
                   />
-                  <span>Loading On-Device AI model…</span>
+                  <span>INITIALIZING ON-DEVICE AI MODEL…</span>
                 </div>
               </div>
             )}
 
-            {/* Bottom-center HUD: Floating real-time Coaching Cue banner */}
+            {/* Bottom edge HUD: Full-width hardware coaching cue strip */}
             {liveFeedback && videoState === "streaming" && (
-              <div className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex justify-center">
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className={cn(
-                    "max-w-lg rounded-xl border px-4 py-2 text-center text-xs font-medium text-white shadow-lg sm:text-sm",
-                    "backdrop-blur-md",
-                    currentGrade === "GOOD"
-                      ? "border-emerald-400/35 bg-black/70"
-                      : currentGrade === "BAD"
-                        ? "border-rose-400/45 bg-rose-950/80"
-                        : "border-white/15 bg-black/70"
-                  )}
-                >
+              <div
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-2.5 border-t bg-[#0A0A0B]/90 px-4 py-2.5",
+                  currentGrade === "GOOD"
+                    ? "border-[#D4FF00]/45 text-[#D4FF00]"
+                    : currentGrade === "BAD"
+                      ? "border-[#FF453A]/60 text-[#FF453A]"
+                      : "border-border text-[#F4F4F0]"
+                )}
+              >
+                {currentGrade === "GOOD" ? (
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-[#D4FF00]"
+                    aria-hidden="true"
+                  />
+                ) : currentGrade === "BAD" ? (
+                  <AlertTriangle
+                    className="h-4 w-4 shrink-0 text-[#FF453A]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Crosshair
+                    className="h-4 w-4 shrink-0 text-[#8A8A93]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="truncate font-mono text-xs font-medium tracking-wide">
                   {liveFeedback}
-                </div>
+                </span>
               </div>
             )}
 
             {/* Reconnecting scrim (server WS mode) */}
             {videoState === "reconnecting" && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/65 p-6 text-center">
-                <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-amber-500" />
-                <p className="text-sm font-medium text-white">
-                  Connection lost
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[#0A0A0B]/80 p-6 text-center">
+                <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-[#FF453A]" />
+                <p className="font-heading text-lg font-bold uppercase tracking-wider text-[#F4F4F0]">
+                  CONNECTION LOST
                 </p>
-                <p className="text-xs text-zinc-300">
-                  Attempt {reconnectAttempt} of {BACKOFF_MS.length} — reconnecting…
+                <p className="font-mono text-xs text-[#8A8A93]">
+                  ATTEMPT {reconnectAttempt} / {BACKOFF_MS.length} — RECONNECTING…
                 </p>
               </div>
             )}
@@ -1030,19 +1089,23 @@ export function VideoCard({
         {/* Camera-denied state (D-07) — inline, NO toast */}
         {videoState === "camera-denied" && (
           <div className="flex flex-col items-center gap-4 p-6 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-muted/40">
-              <VideoOff className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-sm border border-[#FF453A]/40 bg-[#121214]">
+              <VideoOff className="h-5 w-5 text-[#FF453A]" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-medium text-foreground">
+              <p className="font-heading text-lg font-bold uppercase tracking-wider text-[#F4F4F0]">
                 Camera access needed
               </p>
-              <p className="max-w-xs text-sm text-muted-foreground">
+              <p className="max-w-xs font-sans text-xs text-[#8A8A93]">
                 Allow camera access in your browser to start live form coaching.
                 Click Retry after granting permission.
               </p>
             </div>
-            <Button variant="default" onClick={handleRetry}>
+            <Button
+              variant="default"
+              onClick={handleRetry}
+              className="rounded-sm bg-[#D4FF00] px-5 font-mono text-xs font-bold uppercase tracking-widest text-[#0A0A0B] hover:bg-[#D4FF00]/90"
+            >
               Retry
             </Button>
           </div>
@@ -1051,14 +1114,14 @@ export function VideoCard({
         {/* Error state — accurately distinguishes camera vs server vs model error */}
         {videoState === "error" && (
           <div className="flex flex-col items-center gap-4 p-6 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-muted/40">
+            <div className="flex h-12 w-12 items-center justify-center rounded-sm border border-[#FF453A]/40 bg-[#121214]">
               {errorKind === "camera" ? (
-                <VideoOff className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+                <VideoOff className="h-5 w-5 text-[#FF453A]" aria-hidden="true" />
               ) : (
-                <WifiOff className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+                <WifiOff className="h-5 w-5 text-[#FF453A]" aria-hidden="true" />
               )}
             </div>
-            <p className="max-w-sm text-sm text-muted-foreground">
+            <p className="max-w-sm font-sans text-xs leading-relaxed text-[#8A8A93]">
               {errorKind === "camera"
                 ? "Camera unavailable. It may be in use by another app or disconnected. Try again."
                 : errorKind === "model"
@@ -1066,7 +1129,11 @@ export function VideoCard({
                   : "Pose server unreachable. Switch to On-Device AI for instant local coaching, or retry."}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button variant="default" onClick={handleRetry}>
+              <Button
+                variant="default"
+                onClick={handleRetry}
+                className="rounded-sm bg-[#D4FF00] px-5 font-mono text-xs font-bold uppercase tracking-widest text-[#0A0A0B] hover:bg-[#D4FF00]/90"
+              >
                 Retry
               </Button>
               {errorKind === "server" && onEngineChange && (
@@ -1078,6 +1145,7 @@ export function VideoCard({
                     engineRef.current = "local";
                     void handleStart();
                   }}
+                  className="rounded-sm border-[#242428] bg-[#121214] font-mono text-xs uppercase tracking-wider text-[#F4F4F0] hover:border-[#D4FF00]/60 hover:text-[#D4FF00]"
                 >
                   Switch to On-Device AI
                 </Button>

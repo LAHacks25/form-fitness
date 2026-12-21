@@ -3,15 +3,16 @@ import { useNavigate } from "react-router-dom";
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
   Clock,
   Cpu,
+  Crosshair,
   Loader2,
-  MessageSquareText,
   RotateCcw,
   Save,
   Server,
-  Sparkles,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -22,7 +23,7 @@ import {
   VideoCard,
   type VideoMetricsPayload,
 } from "@/components/dashboard/VideoCard";
-import { RepCounter } from "@/components/dashboard/RepCounter";
+import { RepCounter, TelemetryNumber } from "@/components/dashboard/RepCounter";
 import { GradeBadge } from "@/components/dashboard/GradeBadge";
 import { GradeSparkline } from "@/components/dashboard/GradeSparkline";
 import { useWorkoutSession } from "@/hooks/useWorkoutSession";
@@ -58,10 +59,10 @@ function fireCelebrationConfetti(): void {
       return;
     }
     void confetti({
-      particleCount: 75,
-      spread: 68,
+      particleCount: 70,
+      spread: 64,
       origin: { y: 0.72 },
-      colors: ["#8b5cf6", "#34d399", "#38bdf8", "#facc15"],
+      colors: ["#D4FF00", "#F4F4F0", "#8A8A93", "#242428"],
     });
   } catch {
     // Confetti is purely celebratory; never interrupt saving.
@@ -69,7 +70,7 @@ function fireCelebrationConfetti(): void {
 }
 
 /**
- * Dashboard — Live Form Coaching Studio.
+ * Dashboard — Industrial Athletic Telemetry Studio.
  *
  * Dual-engine pose tracking (60 FPS on-device MediaPipe AI by default, optional
  * backend MoveNet WebSocket when backend is available), real-time telemetry,
@@ -254,130 +255,148 @@ export default function Dashboard() {
 
   const connectionStatus = streamConnected
     ? {
-        dot: "bg-emerald-400 animate-pulse",
-        label: engineMode === "local" ? "Live · On-Device AI" : "Live · Server WS",
+        dot: "bg-[#D4FF00] animate-pulse",
+        label: engineMode === "local" ? "LIVE // ON-DEVICE" : "LIVE // SERVER",
       }
     : hasStartedStream && selectedExercise
-      ? { dot: "bg-zinc-500", label: "Camera Paused" }
+      ? { dot: "bg-[#8A8A93]", label: "PAUSED" }
       : selectedExercise
-        ? { dot: "bg-primary", label: "Ready" }
-        : { dot: "bg-zinc-600", label: "Idle" };
+        ? { dot: "bg-[#D4FF00]", label: "ARMED" }
+        : { dot: "bg-[#242428]", label: "STANDBY" };
 
   const liveFeedbackText =
     session.feedback ||
     activeConfig?.shortCue ||
-    "Select an exercise above and start your camera for real-time biomechanical cues.";
+    "Select a movement above and launch camera for real-time biomechanical coaching.";
 
-  const feedbackBorderClass =
+  const feedbackSurfaceClass =
     session.grade === "GOOD"
-      ? "border-emerald-500/35 bg-emerald-500/10"
+      ? "border-[#D4FF00]/45 bg-[#D4FF00]/8 text-[#F4F4F0]"
       : session.grade === "BAD"
-        ? "border-rose-500/40 bg-rose-500/10"
-        : "border-border bg-muted/35";
+        ? "border-[#FF453A]/55 bg-[#FF453A]/10 text-[#F4F4F0]"
+        : "border-[#242428] bg-[#0A0A0B] text-[#F4F4F0]/90";
+
+  const accuracyBarColor =
+    session.accuracy >= 80
+      ? "bg-[#D4FF00]"
+      : session.accuracy >= 50
+        ? "bg-[#F4F4F0]"
+        : session.cumulativeReps > 0
+          ? "bg-[#FF453A]"
+          : "bg-[#242428]";
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-      {/* Top Bar: Studio title + compact controls */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 sm:p-6">
+      {/* Top Flush Command Bar */}
+      <header className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
+              <span
+                className={cn("inline-block h-1.5 w-1.5", connectionStatus.dot)}
+              />
+              <span>TELEMETRY STUDIO // {connectionStatus.label}</span>
+            </div>
+            <h1 className="mt-1 font-heading text-3xl font-bold uppercase leading-none tracking-wide text-[#F4F4F0] sm:text-4xl">
               Live Form Coaching Studio
             </h1>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Pick an exercise, launch your camera, and get real-time skeleton
-            tracking, rep counting, and posture cues.
-          </p>
-        </div>
 
-        {/* Compact studio controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Engine switcher (shown when Flask backend is reachable) or local AI badge */}
-          {backendAvailable ? (
-            <div
-              role="group"
-              aria-label="Pose inference engine"
-              className="inline-flex items-center rounded-xl border border-border bg-card p-1"
-            >
-              <button
-                type="button"
-                onClick={() => setEngineMode("local")}
-                aria-pressed={engineMode === "local"}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
-                  engineMode === "local"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
+          {/* Compact Hardware Controls */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {backendAvailable ? (
+              <div
+                role="group"
+                aria-label="Pose inference engine"
+                className="inline-flex items-center overflow-hidden rounded-sm border border-[#242428] bg-[#121214]"
               >
-                <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>On-Device AI</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setEngineMode("server")}
-                aria-pressed={engineMode === "server"}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
-                  engineMode === "server"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <Server className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Server WS</span>
-              </button>
-            </div>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300">
-              <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>On-Device AI</span>
-            </span>
-          )}
-
-          {/* Audio cues toggle */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setSoundEnabled((prev) => !prev)}
-            aria-pressed={soundEnabled}
-            className="gap-1.5 rounded-xl"
-          >
-            {soundEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                <span className="border-r border-[#242428] px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
+                  ENGINE
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEngineMode("local")}
+                  aria-pressed={engineMode === "local"}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors",
+                    engineMode === "local"
+                      ? "bg-[#D4FF00] text-[#0A0A0B]"
+                      : "text-[#8A8A93] hover:bg-[#18181B] hover:text-[#F4F4F0]"
+                  )}
+                >
+                  <Cpu className="h-3 w-3" aria-hidden="true" />
+                  <span>ON-DEVICE</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEngineMode("server")}
+                  aria-pressed={engineMode === "server"}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 border-l border-[#242428] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors",
+                    engineMode === "server"
+                      ? "bg-[#D4FF00] text-[#0A0A0B]"
+                      : "text-[#8A8A93] hover:bg-[#18181B] hover:text-[#F4F4F0]"
+                  )}
+                >
+                  <Server className="h-3 w-3" aria-hidden="true" />
+                  <span>SERVER</span>
+                </button>
+              </div>
             ) : (
-              <VolumeX className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-[#242428] bg-[#121214] px-2.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#F4F4F0]">
+                <Cpu className="h-3 w-3 text-[#D4FF00]" aria-hidden="true" />
+                <span>ENGINE: ON-DEVICE</span>
+              </span>
             )}
-            <span>{soundEnabled ? "Audio On" : "Audio Off"}</span>
-          </Button>
 
-          {/* Reset session */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleResetSession}
-            disabled={!canReset}
-            className="gap-1.5 rounded-xl"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset</span>
-          </Button>
+            {/* Audio hardware toggle */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSoundEnabled((prev) => !prev)}
+              aria-pressed={soundEnabled}
+              className={cn(
+                "h-8 gap-1.5 rounded-sm border-[#242428] bg-[#121214] px-2.5 font-mono text-[10px] font-semibold uppercase tracking-widest hover:bg-[#18181B]",
+                soundEnabled
+                  ? "text-[#F4F4F0] hover:border-[#D4FF00]/60 hover:text-[#D4FF00]"
+                  : "text-[#8A8A93] hover:text-[#F4F4F0]"
+              )}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5 text-[#D4FF00]" aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-[#8A8A93]" aria-hidden="true" />
+              )}
+              <span>AUDIO: {soundEnabled ? "ON" : "OFF"}</span>
+            </Button>
+
+            {/* Reset hardware button */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleResetSession}
+              disabled={!canReset}
+              className="h-8 gap-1.5 rounded-sm border-[#242428] bg-[#121214] px-2.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#F4F4F0] hover:border-[#FF453A]/60 hover:bg-[#18181B] hover:text-[#FF453A] disabled:opacity-40"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <span>RESET</span>
+            </Button>
+          </div>
         </div>
-      </div>
 
-      {/* 4-Exercise Selector */}
-      <ExerciseTabs
-        selectedExercise={selectedExercise}
-        onExerciseSelect={handleExerciseSelect}
-      />
+        {/* Flush 4-Column Hardware Exercise Selector */}
+        <ExerciseTabs
+          selectedExercise={selectedExercise}
+          onExerciseSelect={handleExerciseSelect}
+        />
+      </header>
 
-      {/* Main 12-column Studio Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left (8 cols): Studio Video Monitor + Exercise Form Guide */}
-        <div className="flex flex-col gap-5 lg:col-span-8">
+      {/* Main Flush Hairline Console */}
+      <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-sm border border-border bg-card lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        {/* Left 8 cols: Hardware Video Monitor + Flush Form Guide */}
+        <div className="flex flex-col bg-[#0A0A0B] lg:col-span-8">
           <VideoCard
             active={selectedExercise !== null}
             exerciseName={selectedExercise ?? ""}
@@ -388,135 +407,147 @@ export default function Dashboard() {
             resetSignal={resetSignal}
             onMetrics={handleMetrics}
             onConnectionChange={handleConnectionChange}
+            className="rounded-none border-0"
           />
 
-          <ExerciseFormGuide exercise={selectedExercise} />
+          <ExerciseFormGuide
+            exercise={selectedExercise}
+            className="border-t border-border"
+          />
         </div>
 
-        {/* Right (4 cols): Live Telemetry Panel */}
+        {/* Right 4 cols: Flush Stacked Telemetry Modules */}
         <aside
           aria-label="Live workout telemetry"
-          className="flex flex-col justify-between gap-5 rounded-2xl border border-border bg-card p-6 shadow-lg lg:col-span-4"
+          className="flex flex-col justify-between divide-y divide-border bg-[#121214] lg:col-span-4"
         >
-          <div className="flex flex-col gap-5">
-            {/* Telemetry Header: Active Exercise + Status + Session Timer */}
-            <div className="flex items-center justify-between gap-2 border-b border-border pb-3.5">
+          {/* Module 1: REPS + STOPWATCH + ACCURACY */}
+          <div className="flex flex-col gap-4 p-5">
+            <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {activeConfig ? activeConfig.label : "No Exercise Selected"}
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
+                  REPS
+                </span>
+                <p className="mt-0.5 truncate font-heading text-base font-bold uppercase tracking-wide text-[#F4F4F0]">
+                  {activeConfig ? activeConfig.label : "NO MOVEMENT ARMED"}
                 </p>
-                <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span
-                    className={cn(
-                      "inline-block h-2 w-2 rounded-full",
-                      connectionStatus.dot
-                    )}
-                  />
-                  <span>{connectionStatus.label}</span>
-                </div>
               </div>
 
               <div
                 aria-label={`Session duration ${formatTimer(session.elapsedSeconds)}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-[#242428] bg-[#0A0A0B] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-[#F4F4F0]"
               >
-                <Clock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                <Clock className="h-3.5 w-3.5 text-[#D4FF00]" aria-hidden="true" />
                 <span>{formatTimer(session.elapsedSeconds)}</span>
               </div>
             </div>
 
-            {/* Hero Rep Counter + Accuracy Progress Bar */}
-            <div className="flex flex-col items-center rounded-xl border border-border bg-muted/20 px-4 py-5">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Total Reps
-              </span>
-              <div className="my-2">
-                <RepCounter reps={session.cumulativeReps} />
-              </div>
-
-              {/* Good Reps & Form Accuracy % */}
-              <div className="mt-2 w-full space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">
-                    <span className="font-semibold tabular-nums text-foreground">
-                      {session.cumulativeGoodReps}
-                    </span>{" "}
-                    good reps
-                  </span>
-                  <span className="font-semibold tabular-nums text-foreground">
-                    {session.accuracy}% accuracy
-                  </span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-label="Form accuracy percentage"
-                  aria-valuenow={session.accuracy}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  className="h-2 w-full overflow-hidden rounded-full bg-muted"
-                >
-                  <div
-                    className={cn(
-                      "h-full rounded-full transition-all duration-300",
-                      session.accuracy >= 80
-                        ? "bg-emerald-400"
-                        : session.accuracy >= 50
-                          ? "bg-primary"
-                          : session.cumulativeReps > 0
-                            ? "bg-rose-400"
-                            : "bg-primary/40"
-                    )}
-                    style={{ width: `${session.accuracy}%` }}
-                  />
-                </div>
-              </div>
+            {/* Giant Mechanical RepCounter */}
+            <div className="flex justify-center rounded-sm border border-[#242428] bg-[#0A0A0B] py-4">
+              <RepCounter reps={session.cumulativeReps} />
             </div>
 
-            {/* Live Form Grade + Coaching Feedback Callout */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Form Grade
+            {/* Good Reps & Form Accuracy % + 3px Horizontal Volt Bar */}
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between font-mono text-[11px] uppercase tracking-wider">
+                <span className="text-[#8A8A93]">
+                  GOOD REPS{" "}
+                  <strong className="font-bold tabular-nums text-[#F4F4F0]">
+                    {session.cumulativeGoodReps}
+                  </strong>
                 </span>
-                <GradeBadge grade={session.grade} />
+                <span className="text-[#8A8A93]">
+                  ACCURACY{" "}
+                  <TelemetryNumber
+                    value={session.accuracy}
+                    suffix="%"
+                    className={cn(
+                      "font-bold",
+                      session.accuracy >= 80
+                        ? "text-[#D4FF00]"
+                        : session.cumulativeReps > 0 && session.accuracy < 50
+                          ? "text-[#FF453A]"
+                          : "text-[#F4F4F0]"
+                    )}
+                  />
+                </span>
               </div>
 
               <div
-                role="status"
-                aria-live="polite"
-                className={cn(
-                  "flex items-start gap-2.5 rounded-xl border p-3.5 transition-colors",
-                  feedbackBorderClass
-                )}
+                role="progressbar"
+                aria-label="Form accuracy percentage"
+                aria-valuenow={session.accuracy}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-[3px] w-full overflow-hidden bg-[#242428]"
               >
-                <MessageSquareText
-                  className="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                  aria-hidden="true"
+                <div
+                  className={cn(
+                    "h-full transition-all duration-300",
+                    accuracyBarColor
+                  )}
+                  style={{ width: `${session.accuracy}%` }}
                 />
-                <p className="text-xs leading-relaxed text-foreground/95">
-                  {liveFeedbackText}
-                </p>
               </div>
-            </div>
-
-            {/* Form History Sparkline */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Form History
-                </span>
-                {gradeHistory.length > 0 && (
-                  <span className="text-[11px] tabular-nums text-muted-foreground">
-                    Last {gradeHistory.length} checks
-                  </span>
-                )}
-              </div>
-              <GradeSparkline data={gradeHistory} />
             </div>
           </div>
 
-          {/* Primary Save Action */}
-          <div className="space-y-2 border-t border-border pt-4">
+          {/* Module 2: FORM GRADE & LIVE COACHING CUE */}
+          <div className="flex flex-col gap-3 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
+                FORM GRADE
+              </span>
+              <GradeBadge grade={session.grade} />
+            </div>
+
+            <div
+              role="status"
+              aria-live="polite"
+              className={cn(
+                "flex items-start gap-2.5 rounded-sm border p-3 transition-colors",
+                feedbackSurfaceClass
+              )}
+            >
+              {session.grade === "GOOD" ? (
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#D4FF00]"
+                  aria-hidden="true"
+                />
+              ) : session.grade === "BAD" ? (
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#FF453A]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Crosshair
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#8A8A93]"
+                  aria-hidden="true"
+                />
+              )}
+              <p className="font-sans text-xs leading-relaxed">
+                {liveFeedbackText}
+              </p>
+            </div>
+          </div>
+
+          {/* Module 3: FORM TREND SPARKLINE */}
+          <div className="flex flex-col gap-2.5 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
+                FORM TREND
+              </span>
+              <span className="font-mono text-[10px] uppercase tracking-wider tabular-nums text-[#8A8A93]">
+                {gradeHistory.length > 0
+                  ? `LAST ${gradeHistory.length} CHECKS`
+                  : "30-CHECK WINDOW"}
+              </span>
+            </div>
+            <GradeSparkline data={gradeHistory} />
+          </div>
+
+          {/* Module 4: SAVE ACTION */}
+          <div className="flex flex-col gap-2.5 p-5">
             <Button
               type="button"
               size="lg"
@@ -524,45 +555,46 @@ export default function Dashboard() {
                 session.cumulativeReps <= 0 || isSaving || isAlreadySaved
               }
               onClick={() => void handleSaveSession()}
-              className="w-full gap-2 font-semibold"
+              className="h-11 w-full gap-2 rounded-sm bg-[#D4FF00] font-mono text-xs font-bold uppercase tracking-widest text-[#0A0A0B] hover:bg-[#D4FF00]/90 disabled:bg-[#18181B] disabled:text-[#8A8A93] disabled:opacity-100"
             >
               {isSaving ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Saving Session…</span>
+                  <span>SAVING SESSION…</span>
                 </>
               ) : isAlreadySaved ? (
                 <>
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Saved to Workout Log</span>
+                  <span>SAVED TO LOG</span>
                 </>
               ) : (
                 <>
                   <Save className="h-4 w-4" aria-hidden="true" />
-                  <span>Save Session to Workout Log</span>
+                  <span>SAVE SESSION TO LOG</span>
                 </>
               )}
             </Button>
 
             {isAlreadySaved ? (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1 text-emerald-400">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  Logged {savedRepCount} reps
+              <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1 text-[#D4FF00]">
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                  LOGGED {savedRepCount} REPS
                 </span>
                 <button
                   type="button"
                   onClick={() => navigate("/workoutlogger")}
-                  className="font-medium text-primary underline-offset-4 hover:underline"
+                  className="inline-flex items-center gap-0.5 font-bold text-[#F4F4F0] underline-offset-4 hover:text-[#D4FF00] hover:underline"
                 >
-                  Open Workout Log →
+                  OPEN WORKOUT LOG
+                  <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                 </button>
               </div>
             ) : (
-              <p className="text-center text-[11px] text-muted-foreground">
+              <p className="text-center font-mono text-[10px] uppercase tracking-wider text-[#8A8A93]">
                 {session.cumulativeReps > 0
-                  ? `Ready to log 1 set × ${session.cumulativeReps} ${activeConfig?.label ?? "reps"}`
-                  : "Complete at least 1 rep to log this session."}
+                  ? `ARMED // 1 SET × ${session.cumulativeReps} ${activeConfig?.label ?? "REPS"}`
+                  : "COMPLETE AT LEAST 1 REP TO LOG SESSION"}
               </p>
             )}
           </div>

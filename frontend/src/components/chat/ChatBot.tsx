@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
-  Flame,
+  Zap,
   KeyRound,
   RotateCcw,
-  Sparkles,
+  Terminal,
   X,
   Check,
   Trash2,
@@ -12,9 +12,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { api, type Workout } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import ChatForm from "./ChatForm";
 import ChatMessage, { type ChatMessageItem } from "./ChatMessage";
 
@@ -191,34 +191,35 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
 
   const providerBadgeLabel =
     activeProvider === "gemini" || hasSavedKey
-      ? "Gemini AI"
+      ? "GEMINI AI"
       : activeProvider === "backend"
-        ? "Cloud AI"
-        : "Smart Coach";
+        ? "CLOUD AI"
+        : "SMART COACH";
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-background">
-      {/* Pinned Top Header */}
-      <header className="shrink-0 border-b border-border bg-card/90 backdrop-blur-sm px-4 py-3">
+    <div className="flex flex-col h-full min-h-0 bg-[#0A0A0B] text-[#F4F4F0]">
+      {/* Pinned Hairline Top Header */}
+      <header className="shrink-0 border-b border-[#242428] bg-[#121214] px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="size-10 shrink-0 rounded-full bg-gradient-to-br from-primary via-violet-500 to-orange-500 flex items-center justify-center shadow-md shadow-primary/25">
-              <Flame className="size-5 text-white" aria-hidden="true" />
+            <div className="size-9 shrink-0 rounded-sm border border-[#D4FF00]/50 bg-[#0A0A0B] flex items-center justify-center text-[#D4FF00]">
+              <Zap className="size-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <SheetTitle className="text-base font-semibold text-foreground truncate">
-                  Coach Blaze
+                <span
+                  className="size-2 shrink-0 bg-[#D4FF00]"
+                  aria-hidden="true"
+                />
+                <SheetTitle className="font-heading text-base font-extrabold uppercase tracking-wide text-[#F4F4F0] truncate">
+                  COACH BLAZE // PERFORMANCE DESK
                 </SheetTitle>
-                <Badge
-                  variant="secondary"
-                  className="text-[10px] px-1.5 py-0 h-4 bg-primary/15 text-violet-300 border-primary/30"
-                >
-                  {providerBadgeLabel}
-                </Badge>
               </div>
-              <SheetDescription className="text-xs text-muted-foreground truncate">
-                AI Form &amp; Training Coach
+              <SheetDescription className="flex items-center gap-2 mt-0.5 font-mono text-[10px] uppercase tracking-widest text-[#8A8A93] truncate">
+                <span className="rounded-sm border border-[#242428] bg-[#0A0A0B] px-1.5 py-0 text-[#D4FF00]">
+                  {providerBadgeLabel}
+                </span>
+                <span className="truncate">FORM &amp; TRAINING CONSOLE</span>
               </SheetDescription>
             </div>
           </div>
@@ -226,14 +227,19 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
           <div className="flex items-center gap-1 shrink-0">
             <Button
               type="button"
-              variant={showSettings ? "secondary" : "ghost"}
+              variant="ghost"
               size="icon-sm"
               onClick={() => setShowSettings((s) => !s)}
               aria-expanded={showSettings}
               aria-controls="coach-blaze-api-settings"
               aria-label="Gemini API key settings"
               title="Gemini API key settings"
-              className="text-muted-foreground hover:text-foreground"
+              className={cn(
+                "size-8 rounded-sm border transition-colors",
+                showSettings
+                  ? "border-[#D4FF00]/50 bg-[#D4FF00]/15 text-[#D4FF00]"
+                  : "border-transparent text-[#8A8A93] hover:text-[#F4F4F0] hover:bg-[#1E1E24]"
+              )}
             >
               <KeyRound className="size-4" />
             </Button>
@@ -246,7 +252,7 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
               disabled={chatHistory.length === 0 || isGenerating}
               aria-label="Clear chat"
               title="Clear chat"
-              className="text-muted-foreground hover:text-foreground"
+              className="size-8 rounded-sm text-[#8A8A93] hover:text-[#F4F4F0] hover:bg-[#1E1E24] disabled:opacity-40"
             >
               <RotateCcw className="size-4" />
             </Button>
@@ -257,7 +263,7 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
               size="icon-sm"
               onClick={onClose}
               aria-label="Close Coach Blaze"
-              className="text-muted-foreground hover:text-foreground"
+              className="size-8 rounded-sm text-[#8A8A93] hover:text-[#F4F4F0] hover:bg-[#1E1E24]"
             >
               <X className="size-4" />
             </Button>
@@ -269,18 +275,18 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
           <form
             id="coach-blaze-api-settings"
             onSubmit={handleSaveGeminiKey}
-            className="mt-3 rounded-xl border border-border bg-background/90 p-3 space-y-2.5"
+            className="mt-3 rounded-sm border border-[#242428] bg-[#0A0A0B] p-3 space-y-2.5"
           >
             <div className="space-y-1">
               <Label
                 htmlFor="gemini-api-key"
-                className="text-xs font-medium text-foreground"
+                className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#F4F4F0]"
               >
-                Optional Gemini API Key
+                OPTIONAL GEMINI API KEY
               </Label>
-              <p className="text-[11px] text-muted-foreground leading-snug">
-                Coach Blaze works out of the box. Paste your own Gemini key
-                (saved only in your browser) for live Gemini responses.
+              <p className="font-mono text-[11px] text-[#8A8A93] leading-snug">
+                Works out of the box. Paste your own Gemini key (stored locally
+                in this browser) for live Gemini responses.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -295,9 +301,13 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                className="h-8 text-xs bg-card"
+                className="h-8 rounded-sm border-[#242428] bg-[#121214] font-mono text-xs text-[#F4F4F0] placeholder:text-[#8A8A93] focus-visible:border-[#D4FF00] focus-visible:ring-[#D4FF00]/40"
               />
-              <Button type="submit" size="sm" className="h-8 gap-1 px-2.5">
+              <Button
+                type="submit"
+                size="sm"
+                className="h-8 gap-1 px-2.5 rounded-sm bg-[#D4FF00] text-[#0A0A0B] hover:bg-[#D4FF00]/90 font-mono text-[11px] font-bold uppercase tracking-wider"
+              >
                 <Check className="size-3.5" />
                 Save
               </Button>
@@ -309,7 +319,7 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
                   onClick={handleClearGeminiKey}
                   aria-label="Remove saved Gemini API key"
                   title="Remove saved key"
-                  className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                  className="h-8 w-8 shrink-0 rounded-sm border-[#FF453A]/40 bg-[#FF453A]/10 text-[#FF453A] hover:bg-[#FF453A] hover:text-[#0A0A0B]"
                 >
                   <Trash2 className="size-3.5" />
                 </Button>
@@ -321,7 +331,7 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
 
       {/* Scrollable Message List */}
       <div
-        className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3"
+        className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3 bg-[#0A0A0B]"
         aria-live="polite"
       >
         {/* Welcome Greeting */}
@@ -336,21 +346,24 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
           }}
         />
 
-        {/* Quick-Prompt Starter Chips when conversation is new */}
+        {/* Square-Bevel Quick-Prompt Starter Chips */}
         {chatHistory.length === 0 && (
-          <div className="pt-2 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground pl-10">
-              <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-              <span>Quick prompts</span>
+          <div className="pt-2 space-y-2 pl-9">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8A93]">
+              <Terminal
+                className="size-3 text-[#D4FF00]"
+                aria-hidden="true"
+              />
+              <span>QUICK COMMANDS</span>
             </div>
-            <div className="flex flex-wrap gap-2 pl-10">
+            <div className="flex flex-wrap gap-1.5">
               {STARTER_PROMPTS.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   disabled={isGenerating}
                   onClick={() => handleSendMessage(prompt)}
-                  className="rounded-full border border-border bg-card hover:bg-secondary/80 hover:border-primary/50 px-3 py-1.5 text-xs font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  className="rounded-sm border border-[#242428] bg-[#121214] hover:border-[#D4FF00] hover:bg-[#18181C] hover:text-[#D4FF00] px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#F4F4F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4FF00] disabled:opacity-50"
                 >
                   {prompt}
                 </button>
@@ -368,7 +381,7 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
           />
         ))}
 
-        {/* Animated Typing Dots Indicator */}
+        {/* Typing Indicator */}
         {isGenerating && (
           <div
             className="flex items-start gap-2.5 justify-start"
@@ -376,15 +389,15 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
             aria-label="Coach Blaze is typing"
           >
             <div
-              className="size-8 shrink-0 rounded-full bg-gradient-to-br from-primary via-violet-500 to-orange-500 flex items-center justify-center shadow-sm mt-0.5"
+              className="size-7 shrink-0 rounded-sm border border-[#242428] bg-[#141417] text-[#D4FF00] flex items-center justify-center mt-0.5"
               aria-hidden="true"
             >
-              <Flame className="size-4 text-white" />
+              <Zap className="size-3.5" />
             </div>
-            <div className="rounded-2xl rounded-tl-sm bg-secondary/70 border border-border px-4 py-3 flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.3s]" />
-              <span className="size-2 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.15s]" />
-              <span className="size-2 rounded-full bg-violet-400 animate-bounce" />
+            <div className="rounded-sm bg-[#141417] border border-[#242428] border-l-2 border-l-[#D4FF00] px-3.5 py-2.5 flex items-center gap-1.5">
+              <span className="size-1.5 bg-[#D4FF00] animate-bounce [animation-delay:-0.3s]" />
+              <span className="size-1.5 bg-[#D4FF00] animate-bounce [animation-delay:-0.15s]" />
+              <span className="size-1.5 bg-[#D4FF00] animate-bounce" />
             </div>
           </div>
         )}
@@ -392,7 +405,7 @@ const ChatBot = ({ onClose }: ChatBotProps) => {
         <div ref={bottomRef} />
       </div>
 
-      {/* Pinned Bottom Input */}
+      {/* Pinned Bottom Composer */}
       <ChatForm onSend={handleSendMessage} isGenerating={isGenerating} />
     </div>
   );

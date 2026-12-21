@@ -52,7 +52,7 @@ const ChatForm: React.FC<ChatFormProps> = ({ onSend, isGenerating }) => {
   const canSubmit = message.trim().length > 0 && !isGenerating;
 
   return (
-    <div className="shrink-0 border-t border-border p-3 bg-background/80 backdrop-blur-sm">
+    <div className="shrink-0 border-t border-[#242428] p-3 bg-[#121214]">
       <form
         ref={formRef}
         onSubmit={handleSubmit}
@@ -79,13 +79,13 @@ const ChatForm: React.FC<ChatFormProps> = ({ onSend, isGenerating }) => {
             adjustHeight();
           }}
           onKeyDown={handleKeyDown}
-          className="flex-1 min-h-10 max-h-28 resize-none rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex-1 min-h-10 max-h-28 resize-none rounded-sm border border-[#242428] bg-[#0A0A0B] px-3 py-2 text-sm text-[#F4F4F0] placeholder:text-[#8A8A93] focus-visible:outline-none focus-visible:border-[#D4FF00] focus-visible:ring-1 focus-visible:ring-[#D4FF00]/50 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <Button
           type="submit"
           size="icon"
           disabled={!canSubmit}
-          className="size-10 rounded-xl bg-primary hover:bg-primary/90 shrink-0"
+          className="size-10 rounded-sm bg-[#D4FF00] text-[#0A0A0B] hover:bg-[#D4FF00]/90 disabled:bg-[#242428] disabled:text-[#8A8A93] shrink-0"
           aria-label="Send message"
         >
           {isGenerating ? (
@@ -95,8 +95,8 @@ const ChatForm: React.FC<ChatFormProps> = ({ onSend, isGenerating }) => {
           )}
         </Button>
       </form>
-      <p className="mt-1.5 text-[11px] text-muted-foreground px-1">
-        Press Enter to send · Shift+Enter for new line
+      <p className="mt-1.5 font-mono text-[10px] uppercase tracking-wider text-[#8A8A93] px-0.5">
+        ENTER TO SEND // SHIFT+ENTER NEW LINE
       </p>
     </div>
   );

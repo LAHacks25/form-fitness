@@ -95,11 +95,11 @@ describe("Profile page — Skeleton to Analytics loading (D-13, UI-12)", () => {
     expect(screen.getByText("1")).toBeInTheDocument();
 
     // Total reps: 3 * 10 = 30 (appears in stat card & avg reps card)
-    expect(screen.getByText("Total Reps Logged")).toBeInTheDocument();
+    expect(screen.getByText("Total Reps")).toBeInTheDocument();
     expect(screen.getAllByText("30").length).toBeGreaterThan(0);
 
     // Account mode badge
-    expect(screen.getByText("Local Demo")).toBeInTheDocument();
+    expect(screen.getByText("Local Mode")).toBeInTheDocument();
 
     // Recent session rendered
     expect(screen.getByText("Push Day")).toBeInTheDocument();

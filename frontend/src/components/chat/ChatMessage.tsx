@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { Flame, RotateCcw } from "lucide-react";
+import { Zap, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,7 @@ function renderInlineBold(text: string): React.ReactNode {
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-foreground">
+        <strong key={idx} className="font-semibold text-[#F4F4F0]">
           {part.slice(2, -2)}
         </strong>
       );
@@ -54,7 +54,7 @@ function renderFormattedMessage(text: string): React.ReactNode {
           return (
             <div key={index} className="flex items-start gap-2 pl-0.5">
               <span
-                className="mt-2 size-1.5 shrink-0 rounded-full bg-primary"
+                className="mt-2 size-1.5 shrink-0 bg-[#D4FF00]"
                 aria-hidden="true"
               />
               <span className="flex-1">{renderInlineBold(bulletMatch[1])}</span>
@@ -66,7 +66,7 @@ function renderFormattedMessage(text: string): React.ReactNode {
         if (numberedMatch) {
           return (
             <div key={index} className="flex items-start gap-2 pl-0.5">
-              <span className="font-semibold text-primary shrink-0">
+              <span className="font-mono text-xs font-bold text-[#D4FF00] shrink-0 pt-0.5">
                 {numberedMatch[1]}
               </span>
               <span className="flex-1">
@@ -94,33 +94,38 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ chat, onRetry }) => {
     >
       {isBot && (
         <div
-          className="size-8 shrink-0 rounded-full bg-gradient-to-br from-primary via-violet-500 to-orange-500 flex items-center justify-center shadow-sm mt-0.5"
+          className={cn(
+            "size-7 shrink-0 rounded-sm border flex items-center justify-center mt-0.5",
+            chat.isError
+              ? "border-[#FF453A]/50 bg-[#FF453A]/10 text-[#FF453A]"
+              : "border-[#242428] bg-[#141417] text-[#D4FF00]"
+          )}
           aria-hidden="true"
         >
-          <Flame className="size-4 text-white" />
+          <Zap className="size-3.5" />
         </div>
       )}
 
       <div
         className={cn(
-          "rounded-2xl px-3.5 py-2.5 max-w-[84%] text-sm leading-relaxed shadow-xs",
+          "rounded-sm px-3.5 py-2.5 max-w-[85%] text-sm leading-relaxed",
           isBot
             ? chat.isError
-              ? "rounded-tl-sm bg-destructive/15 border border-destructive/40 text-foreground"
-              : "rounded-tl-sm bg-secondary/70 border border-border text-foreground"
-            : "rounded-tr-sm bg-primary text-primary-foreground whitespace-pre-wrap break-words"
+              ? "bg-[#FF453A]/10 border border-[#FF453A]/40 border-l-2 border-l-[#FF453A] text-[#F4F4F0]"
+              : "bg-[#141417] border border-[#242428] border-l-2 border-l-[#D4FF00] text-[#F4F4F0]"
+            : "bg-[#222226] border border-[#34343B] text-[#F4F4F0] whitespace-pre-wrap break-words"
         )}
       >
         {isBot ? renderFormattedMessage(chat.text) : chat.text}
 
         {isBot && chat.isError && onRetry && (
-          <div className="mt-2.5 pt-2 border-t border-destructive/20">
+          <div className="mt-2.5 pt-2 border-t border-[#FF453A]/25">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onRetry}
-              className="h-7 gap-1.5 text-xs"
+              className="h-7 gap-1.5 rounded-sm border-[#FF453A]/40 bg-[#0A0A0B] text-[#F4F4F0] hover:border-[#D4FF00] hover:text-[#D4FF00] font-mono text-[11px] uppercase tracking-wider"
             >
               <RotateCcw className="size-3" />
               Try again
